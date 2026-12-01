@@ -81,7 +81,8 @@ public final class EquipmentMaidContexts {
         @Override
         public String getValue(EntityMaid maid) {
             List<String> names = Lists.newArrayList();
-            maid.getArmorSlots().forEach(stack -> {
+            java.util.List.of(net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET).forEach(slot -> {
+                net.minecraft.world.item.ItemStack stack = maid.getItemBySlot(slot);
                 if (!stack.isEmpty()) {
                     String itemName = stack.getDisplayName().getString();
                     int count = stack.getCount();

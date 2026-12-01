@@ -5,16 +5,14 @@ import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockCu
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockCubePerFace;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockPart;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.pojo.*;
-import com.github.tartaricacid.simplebedrockmodel.client.compat.embeddium.EmbeddiumBedrockCubeBox;
-import com.github.tartaricacid.simplebedrockmodel.client.compat.embeddium.EmbeddiumBedrockCubePerFace;
-import com.github.tartaricacid.simplebedrockmodel.client.compat.embeddium.EmbeddiumCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.apache.maven.artifact.versioning.InvalidVersionSpecificationException;
 
 import javax.annotation.Nullable;
@@ -31,8 +29,7 @@ import java.util.List;
  * <p>
  * 但由于 net.minecraft.client.model.EntityModel 和 net.minecraft.client.model.Model 是继承关系，无法复用，故重复代码
  */
-@OnlyIn(Dist.CLIENT)
-public abstract class AbstractBedrockModel extends Model implements BedrockModelProvider<AbstractBedrockModel> {
+public abstract class AbstractBedrockModel extends Model<EntityRenderState> implements BedrockModelProvider<AbstractBedrockModel> {
     /**
      * 存储 BedrockPart 的 HashMap
      */
@@ -51,7 +48,7 @@ public abstract class AbstractBedrockModel extends Model implements BedrockModel
     protected AABB renderBoundingBox;
 
     public AbstractBedrockModel(InputStream stream) {
-        super(RenderType::entityCutoutNoCull);
+        super(new ModelPart(java.util.List.of(), java.util.Map.of()), RenderTypes::entityCutout);
         BedrockModelPOJO pojo = BedrockModelUtil.GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), BedrockModelPOJO.class);
         if (BedrockVersion.isLegacyVersion(pojo)) {
             loadLegacyModel(pojo);
@@ -66,7 +63,7 @@ public abstract class AbstractBedrockModel extends Model implements BedrockModel
     }
 
     public AbstractBedrockModel(BedrockModelPOJO pojo, BedrockVersion version) {
-        super(RenderType::entityCutoutNoCull);
+        super(new ModelPart(java.util.List.of(), java.util.Map.of()), RenderTypes::entityCutout);
         if (version == BedrockVersion.LEGACY) {
             loadLegacyModel(pojo);
         }
@@ -76,7 +73,7 @@ public abstract class AbstractBedrockModel extends Model implements BedrockModel
     }
 
     public AbstractBedrockModel() {
-        super(RenderType::entityCutoutNoCull);
+        super(new ModelPart(java.util.List.of(), java.util.Map.of()), RenderTypes::entityCutout);
         renderBoundingBox = new AABB(-1, 0, -1, 1, 2, 1);
     }
 
@@ -265,31 +262,21 @@ public abstract class AbstractBedrockModel extends Model implements BedrockModel
 
     protected BedrockCube createCubeBox(float texOffX, float texOffY, float x, float y, float z, float width, float height, float depth,
                                         float delta, boolean mirror, float texWidth, float texHeight) {
-//        if (SodiumCompat.isSodiumInstalled()) {
-//            return new SodiumBedrockCubeBox(texOffX, texOffY, x, y, z, width, height, depth, delta, mirror, texWidth, texHeight);
-//        }
-        if (EmbeddiumCompat.isEmbeddiumInstalled()) {
-            return new EmbeddiumBedrockCubeBox(texOffX, texOffY, x, y, z, width, height, depth, delta, mirror, texWidth, texHeight);
-        }
         return new BedrockCubeBox(texOffX, texOffY, x, y, z, width, height, depth, delta, mirror, texWidth, texHeight);
     }
 
     protected BedrockCube createCubePerFace(float x, float y, float z, float width, float height, float depth, float delta,
                                             float texWidth, float texHeight, FaceUVsItem faces) {
-//        if (SodiumCompat.isSodiumInstalled()) {
-//            return new SodiumBedrockCubePerFace(x, y, z, width, height, depth, delta, texWidth, texHeight, faces);
-//        }
-        if (EmbeddiumCompat.isEmbeddiumInstalled()) {
-            return new EmbeddiumBedrockCubePerFace(x, y, z, width, height, depth, delta, texWidth, texHeight, faces);
-        }
         return new BedrockCubePerFace(x, y, z, width, height, depth, delta, texWidth, texHeight, faces);
     }
 
-    @Override
+    // TODO: 26.2 中 Model.renderToBuffer 方法为 final，无法覆盖，改名为 renderBedrockToBuffer
     @ParametersAreNonnullByDefault
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
+    public void renderBedrockToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
         for (BedrockPart model : shouldRender) {
-            model.render(poseStack, buffer, packedLight, packedOverlay);
+            model.render(poseStack, buffer, packedLight, packedOverlay,
+                    ((color >>> 16) & 255) / 255.0f, ((color >>> 8) & 255) / 255.0f,
+                    (color & 255) / 255.0f, ((color >>> 24) & 255) / 255.0f);
         }
     }
 

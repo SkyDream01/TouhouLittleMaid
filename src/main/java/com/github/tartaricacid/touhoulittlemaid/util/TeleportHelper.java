@@ -21,7 +21,7 @@ public final class TeleportHelper {
     }
 
     public static boolean teleportToRestrictCenter(EntityMaid maid) {
-        BlockPos blockPos = maid.getRestrictCenter();
+        BlockPos blockPos = maid.getHomePosition();
         if (!maid.level.isClientSide() && maid.isAlive()) {
             int x = blockPos.getX() + randomIntInclusive(maid.getRandom(), -3, 3);
             // 防止有人搭建二楼，所以向上搜索
@@ -35,14 +35,14 @@ public final class TeleportHelper {
 
     private static boolean teleport(EntityMaid maid, double x, double y, double z) {
         BlockPos.MutableBlockPos blockPos = new BlockPos.MutableBlockPos(x, y, z);
-        while (blockPos.getY() > maid.level.getMinBuildHeight() && !maid.level.getBlockState(blockPos).blocksMotion()) {
+        while (blockPos.getY() > maid.level.getMinY() && !maid.level.getBlockState(blockPos).isSolid()) {
             blockPos.move(Direction.DOWN);
         }
         BlockState blockState = maid.level.getBlockState(blockPos);
-        boolean isMotion = blockState.blocksMotion();
+        boolean isMotion = blockState.isSolid();
         boolean isWater = blockState.getFluidState().is(FluidTags.WATER);
         if (isMotion && !isWater) {
-            boolean teleportIsSuccess = maid.randomTeleport(x, y, z, true);
+            boolean teleportIsSuccess = maid.randomTeleport(x, y, z, true, state -> false);
             if (teleportIsSuccess && !maid.isSilent()) {
                 maid.level.playSound(null, maid.xo, maid.yo, maid.zo, SoundEvents.ENDERMAN_TELEPORT, maid.getSoundSource(), 1.0F, 1.0F);
                 maid.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);

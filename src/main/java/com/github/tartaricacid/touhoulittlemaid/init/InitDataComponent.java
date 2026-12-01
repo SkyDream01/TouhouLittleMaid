@@ -21,7 +21,7 @@ import java.util.UUID;
 
 @SuppressWarnings({"removal", "deprecation"})
 public class InitDataComponent {
-    public static final DeferredRegister.DataComponents DATA_COMPONENTS = DeferredRegister.createDataComponents(TouhouLittleMaid.MOD_ID);
+    public static final DeferredRegister.DataComponents DATA_COMPONENTS = DeferredRegister.createDataComponents(net.minecraft.core.registries.Registries.DATA_COMPONENT_TYPE, TouhouLittleMaid.MOD_ID);
 
     public static final String ENTITY_ID_TAG_NAME = "id";
     public static final String OWNER_UUID_TAG_NAME = "owner_uuid";
@@ -170,10 +170,8 @@ public class InitDataComponent {
                     .build());
 
     /**
-     * 有初始主人锁定标记时，会进行 UUID 判断，避免其他玩家释放他人的初始女仆。
-     * <p>
-     * 默认为 Util.NIL_UUID。
-     */
+     * 有初始主人锁定标记时，会进行 UUID 判断，避免其他玩家释放他人的初始女仆�?     * <p>
+     * 默认�?Util.NIL_UUID�?     */
     private static final String INIT_MAID_OWNER = "init_maid_owner";
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> INIT_MAID_OWNER_TAG =
             DATA_COMPONENTS.register(INIT_MAID_OWNER, () -> DataComponentType.<UUID>builder()

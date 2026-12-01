@@ -1,6 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.inventory.handler;
 
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
 
 public class AltarItemHandler extends ItemStackHandler {
     @Override

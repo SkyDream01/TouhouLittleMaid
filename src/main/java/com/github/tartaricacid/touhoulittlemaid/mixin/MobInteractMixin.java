@@ -1,16 +1,15 @@
 package com.github.tartaricacid.touhoulittlemaid.mixin;
 
-import com.github.tartaricacid.touhoulittlemaid.compat.immersivemelodies.server.ImmersiveMelodiesServerCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.ImmersiveMelodiesServerCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import net.minecraft.core.NonNullList;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.spongepowered.asm.mixin.Final;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -28,13 +27,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(value = Mob.class, priority = 999)
 public class MobInteractMixin {
-    @Shadow
-    @Final
-    private NonNullList<ItemStack> handItems;
 
     @SuppressWarnings("all")
     @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
-    private void touhouLittleMaid$RightClick(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    private void touhouLittleMaid$RightClick(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
         if (!((Object) this instanceof EntityMaid maid)) {
             return;
         }
@@ -45,13 +41,12 @@ public class MobInteractMixin {
             return;
         }
         // 仅在手上有乐器时，才执行 mixin 过的逻辑，尽可能减少对原版交互逻辑的影响
-        for (ItemStack handItem : this.handItems) {
-            if (ImmersiveMelodiesServerCompat.isInstrumentItem(handItem)) {
-                InteractionResult result = maid.mobInteract(player, hand);
-                if (result.consumesAction()) {
-                    cir.setReturnValue(result);
-                }
-                return;
+        ItemStack mainHand = maid.getItemBySlot(EquipmentSlot.MAINHAND);
+        ItemStack offHand = maid.getItemBySlot(EquipmentSlot.OFFHAND);
+        if (ImmersiveMelodiesServerCompat.isInstrumentItem(mainHand) || ImmersiveMelodiesServerCompat.isInstrumentItem(offHand)) {
+            InteractionResult result = maid.mobInteract(player, hand);
+            if (result.consumesAction()) {
+                cir.setReturnValue(result);
             }
         }
     }

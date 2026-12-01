@@ -1,28 +1,21 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.texture;
 
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.Identifier;
 
 public class CacheIconTexture extends AbstractTexture {
-    private final ResourceLocation modelId;
+    private final Identifier modelId;
     private NativeImage imageIn;
 
-    public CacheIconTexture(ResourceLocation modelId, NativeImage imageIn) {
+    public CacheIconTexture(Identifier modelId, NativeImage imageIn) {
         this.modelId = modelId;
         this.imageIn = imageIn;
-    }
-
-    @Override
-    public void load(ResourceManager manager) {
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(this::doLoad);
-        } else {
-            this.doLoad();
-        }
+        this.doLoad();
     }
 
     private void doLoad() {
@@ -31,13 +24,17 @@ public class CacheIconTexture extends AbstractTexture {
         }
         int width = imageIn.getWidth();
         int height = imageIn.getHeight();
-        TextureUtil.prepareImage(this.getId(), 0, width, height);
-        imageIn.upload(0, 0, 0, 0, 0, width, height, false, false, false, true);
+        GpuDevice device = RenderSystem.getDevice();
+        this.close();
+        this.texture = device.createTexture(modelId::toString, 5, GpuFormat.RGBA8_UNORM, width, height, 1, 1);
+        this.sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
+        this.textureView = device.createTextureView(this.texture);
+        device.createCommandEncoder().writeToTexture(this.texture, imageIn);
         // 释放内存
         imageIn = null;
     }
 
-    public ResourceLocation getModelId() {
+    public Identifier getModelId() {
         return modelId;
     }
 }

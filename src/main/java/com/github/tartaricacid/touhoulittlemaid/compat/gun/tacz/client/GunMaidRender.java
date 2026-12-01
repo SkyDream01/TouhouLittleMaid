@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.compat.gun.tacz.client;
 
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.backpack.BackpackClientHelper;
 import com.github.tartaricacid.touhoulittlemaid.compat.gun.tacz.TacCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -13,46 +14,43 @@ import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.GunTabType;
 import com.tacz.guns.api.item.IGun;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+// TODO: 26.2 �� ItemRenderer λ�ñ��\n// import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.Locale;
 
-@OnlyIn(Dist.CLIENT)
 public class GunMaidRender {
     public static void addItemTranslate(PoseStack matrixStack, ItemStack itemStack, boolean isLeft) {
         if (!isLeft && itemStack.getItem() instanceof IGun gun) {
             matrixStack.translate(0, -0.125, 0);
             if (TacCompat.MINIGUN_ID.equals(gun.getGunId(itemStack))) {
-                matrixStack.mulPose(Axis.ZP.rotationDegrees(20));
-                matrixStack.mulPose(Axis.XP.rotationDegrees(50));
+                matrixStack.rotate(Axis.ZP.rotationDegrees(20));
+                matrixStack.rotate(Axis.XP.rotationDegrees(50));
             }
         }
     }
 
-    public static void renderBackGun(PoseStack matrixStack, MultiBufferSource bufferIn, int packedLightIn, ItemStack stack, IMaid maid) {
+    public static void renderBackGun(PoseStack matrixStack, SubmitNodeCollector bufferIn, int packedLightIn, ItemStack stack, IMaid maid) {
         if (!(stack.getItem() instanceof IGun)) {
             return;
         }
         matrixStack.pushPose();
-        matrixStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-        matrixStack.mulPose(Axis.XP.rotationDegrees(180.0F));
+        matrixStack.rotate(Axis.ZP.rotationDegrees(180.0F));
+        matrixStack.rotate(Axis.XP.rotationDegrees(180.0F));
         matrixStack.translate(0, 0.5, -0.25);
         if (maid instanceof EntityMaid entityMaid && entityMaid.getConfigManager().isShowBackpack()) {
-            maid.getMaidBackpackType().offsetBackpackItem(matrixStack);
+            BackpackClientHelper.offsetBackpackItem(maid.getMaidBackpackType().getId(), matrixStack);
         } else {
-            BackpackManager.getEmptyBackpack().offsetBackpackItem(matrixStack);
+            BackpackClientHelper.offsetBackpackItem(BackpackManager.getEmptyBackpack().getId(), matrixStack);
         }
         {
             matrixStack.pushPose();
-            matrixStack.mulPose(Axis.XP.rotationDegrees(180.0F));
-            matrixStack.mulPose(Axis.ZP.rotationDegrees(-35));
+            matrixStack.rotate(Axis.XP.rotationDegrees(180.0F));
+            matrixStack.rotate(Axis.ZP.rotationDegrees(-35));
             matrixStack.scale(0.6f, 0.6f, 0.6f);
             Mob mob = maid.asEntity();
             Minecraft.getInstance().getItemRenderer().renderStatic(mob, stack, ItemDisplayContext.FIXED, false, matrixStack, bufferIn, mob.level(), packedLightIn, OverlayTexture.NO_OVERLAY, mob.getId());
@@ -61,7 +59,7 @@ public class GunMaidRender {
         matrixStack.popPose();
     }
 
-    public static void renderBackGun(ItemStack heldItem, ILocationModel geoModel, IMaid maid, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    public static void renderBackGun(ItemStack heldItem, ILocationModel geoModel, IMaid maid, PoseStack poseStack, SubmitNodeCollector buffer, int packedLight) {
         IGun gun = IGun.getIGunOrNull(heldItem);
         if (gun == null) {
             return;
@@ -74,7 +72,7 @@ public class GunMaidRender {
             if (!geoModel.backpackBones().isEmpty()) {
                 RenderUtils.prepMatrixForLocator(poseStack, geoModel.backpackBones());
             }
-            poseStack.mulPose(Axis.ZP.rotationDegrees(180));
+            poseStack.rotate(Axis.ZP.rotationDegrees(180));
             poseStack.translate(0, -1, 0.25);
             renderBackGun(poseStack, buffer, packedLight, heldItem, maid);
             return;
@@ -87,15 +85,15 @@ public class GunMaidRender {
 
                 poseStack.translate(0, -0.125, 0);
                 poseStack.scale(0.65f, 0.65f, 0.65f);
-                poseStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
-                poseStack.mulPose(Axis.ZP.rotationDegrees(90.0F));
+                poseStack.rotate(Axis.YP.rotationDegrees(-90.0F));
+                poseStack.rotate(Axis.ZP.rotationDegrees(90.0F));
                 renderer.renderStatic(heldItem, ItemDisplayContext.FIXED, packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer, entity.level(), entity.getId());
             }
             if (!isPistol(weaponType) && !geoModel.tacRifleBones().isEmpty()) {
                 RenderUtils.prepMatrixForLocator(poseStack, geoModel.tacRifleBones());
 
                 poseStack.scale(0.65f, 0.65f, 0.65f);
-                poseStack.mulPose(Axis.YP.rotationDegrees(-180.0F));
+                poseStack.rotate(Axis.YP.rotationDegrees(-180.0F));
                 renderer.renderStatic(heldItem, ItemDisplayContext.FIXED, packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer, entity.level(), entity.getId());
             }
         });

@@ -4,14 +4,16 @@ import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAfterEatEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemHandlerHelper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.CombinedInvWrapper;
 
 import java.util.List;
 
@@ -22,8 +24,12 @@ public class RemainFoodEatenEvent {
     @SubscribeEvent
     public static void onAfterMaidEat(MaidAfterEatEvent event) {
         ItemStack foodAfterEat = event.getFoodAfterEat();
+        if (event.isUseRemainderHandled() && foodAfterEat.has(DataComponents.USE_REMAINDER)) {
+            return;
+        }
         if (!foodAfterEat.isEmpty()) {
-            ItemStack craftingRemainingItem = foodAfterEat.getCraftingRemainingItem();
+            ItemStackTemplate craftingRemainderTemplate = foodAfterEat.getItem().getCraftingRemainder();
+            ItemStack craftingRemainingItem = craftingRemainderTemplate != null ? craftingRemainderTemplate.create() : ItemStack.EMPTY;
 
             if (craftingRemainingItem.isEmpty()) {
                 String itemId = ItemsUtil.getItemId(foodAfterEat.getItem());
@@ -41,7 +47,7 @@ public class RemainFoodEatenEvent {
                 ItemStack result = ItemHandlerHelper.insertItemStacked(availableInv, craftingRemainingItem, false);
                 // 如果女仆背包满了，掉落在地上
                 if (!result.isEmpty()) {
-                    ItemEntity itemEntity = new ItemEntity(maid.level, maid.getX(), maid.getY(), maid.getZ(), craftingRemainingItem);
+                    ItemEntity itemEntity = new ItemEntity(maid.level, maid.getX(), maid.getY(), maid.getZ(), result);
                     maid.level.addFreshEntity(itemEntity);
                 }
             }
@@ -49,8 +55,8 @@ public class RemainFoodEatenEvent {
     }
 
     private static ItemStack getItemStack(String itemId) {
-        ResourceLocation resourceLocation = ResourceLocation.parse(itemId);
-        Item value = BuiltInRegistries.ITEM.get(resourceLocation);
+        Identifier identifier = Identifier.parse(itemId);
+        Item value = BuiltInRegistries.ITEM.getValue(identifier);
         return new ItemStack(value);
     }
 }

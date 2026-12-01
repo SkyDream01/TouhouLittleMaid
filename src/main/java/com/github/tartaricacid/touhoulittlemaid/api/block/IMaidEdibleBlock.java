@@ -5,7 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.CombinedInvWrapper;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

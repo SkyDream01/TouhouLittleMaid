@@ -1,12 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -15,22 +14,25 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import java.util.Set;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
 public class TileEntityPicnicMat extends BlockEntity {
-    public static final BlockEntityType<TileEntityPicnicMat> TYPE = BlockEntityType.Builder.of(TileEntityPicnicMat::new, InitBlocks.PICNIC_MAT.get()).build(null);
+    public static final BlockEntityType<TileEntityPicnicMat> TYPE = new BlockEntityType<>(TileEntityPicnicMat::new, Set.of(InitBlocks.PICNIC_MAT.get()));
     private static final String CENTER_POS_NAME = "CenterPos";
     private static final String STORAGE_ITEM = "StorageItem";
     private static final String SIT_IDS = "SitIds";
     private final ItemStackHandler handler = new ItemStackHandler(9) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return stack.getFoodProperties(null) != null;
+            return stack.get(net.minecraft.core.component.DataComponents.FOOD) != null;
         }
     };
     private final UUID[] sitIds = new UUID[]{Util.NIL_UUID, Util.NIL_UUID, Util.NIL_UUID, Util.NIL_UUID};
@@ -85,26 +87,36 @@ public class TileEntityPicnicMat extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        getPersistentData().put(CENTER_POS_NAME, NbtUtils.writeBlockPos(centerPos));
-        getPersistentData().put(STORAGE_ITEM, handler.serializeNBT(pRegistries));
+    protected void saveAdditional(ValueOutput output) {
+        CompoundTag posTag = new CompoundTag();
+        posTag.putInt("x", centerPos.getX());
+        posTag.putInt("y", centerPos.getY());
+        posTag.putInt("z", centerPos.getZ());
+        getPersistentData().put(CENTER_POS_NAME, posTag);
+        handler.serialize(output.child(STORAGE_ITEM));
         ListTag listTag = new ListTag();
         for (UUID uuid : sitIds) {
-            listTag.add(NbtUtils.createUUID(uuid));
+            CompoundTag uuidTag = new CompoundTag();
+            uuidTag.putLong("most", uuid.getMostSignificantBits());
+            uuidTag.putLong("least", uuid.getLeastSignificantBits());
+            listTag.add(uuidTag);
         }
         getPersistentData().put(SIT_IDS, listTag);
-        super.saveAdditional(pTag, pRegistries);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        NbtUtils.readBlockPos(getPersistentData(), CENTER_POS_NAME).ifPresent(pos -> centerPos = pos);
-        this.handler.deserializeNBT(pRegistries, getPersistentData().getCompound(STORAGE_ITEM));
-        ListTag sitIdsTag = getPersistentData().getList(SIT_IDS, Tag.TAG_INT_ARRAY);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        CompoundTag posTag = getPersistentData().getCompoundOrEmpty(CENTER_POS_NAME);
+        centerPos = new BlockPos(posTag.getIntOr("x", 0), posTag.getIntOr("y", 0), posTag.getIntOr("z", 0));
+        handler.deserialize(input.childOrEmpty(STORAGE_ITEM));
+        ListTag sitIdsTag = getPersistentData().getListOrEmpty(SIT_IDS);
         int i = 0;
         for (Tag tag : sitIdsTag) {
-            this.sitIds[i] = NbtUtils.loadUUID(tag);
+            if (tag instanceof CompoundTag uuidTag) {
+                this.sitIds[i] = new UUID(uuidTag.getLongOr("most", 0), uuidTag.getLongOr("least", 0));
+            }
             i = i + 1;
             if (i >= 4) {
                 break;

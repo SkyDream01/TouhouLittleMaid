@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.event.maid;
 
+import net.minecraft.server.level.ServerLevel;
+
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidFavorabilityLevelChangeEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.BaubleItemHandler;
@@ -26,7 +28,7 @@ public class MaidDropBaubleEvent {
         BaubleItemHandler maidBauble = maid.getMaidBauble();
         for (int i = startIndex; i < maidBauble.getSlots(); i++) {
             ItemStack drop = maidBauble.extractItem(i, 1, false);
-            maid.spawnAtLocation(drop);
+            maid.spawnAtLocation((ServerLevel) maid.level(), drop);
         }
     }
 }

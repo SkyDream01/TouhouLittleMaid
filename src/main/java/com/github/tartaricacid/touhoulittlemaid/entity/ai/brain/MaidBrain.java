@@ -10,15 +10,17 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.behavior.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.sensing.Sensor;
 import net.minecraft.world.entity.ai.sensing.SensorType;
 import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 public final class MaidBrain {
@@ -74,14 +76,14 @@ public final class MaidBrain {
     private static void registerSchedule(Brain<EntityMaid> brain, EntityMaid maid) {
         switch (maid.getSchedule()) {
             case ALL:
-                brain.setSchedule(InitEntities.MAID_ALL_DAY_SCHEDULES.get());
+                brain.setSchedule(EnvironmentAttributes.VILLAGER_ACTIVITY);
                 break;
             case NIGHT:
-                brain.setSchedule(InitEntities.MAID_NIGHT_SHIFT_SCHEDULES.get());
+                brain.setSchedule(EnvironmentAttributes.VILLAGER_ACTIVITY);
                 break;
             case DAY:
             default:
-                brain.setSchedule(InitEntities.MAID_DAY_SHIFT_SCHEDULES.get());
+                brain.setSchedule(EnvironmentAttributes.VILLAGER_ACTIVITY);
                 break;
         }
     }
@@ -105,7 +107,7 @@ public final class MaidBrain {
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(swimJump, climb, breathAir, breathAirStop,
                 look, maidPanic, maidAwait, interactWithDoor, walkToTarget, followOwner, followOwnerVehicle, healSelf, pickupItem, clearSleep);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getCoreBehaviors()));
-        brain.addActivity(Activity.CORE, ImmutableList.copyOf(behaviors));
+        brain.addActivity(Activity.CORE, ImmutableList.copyOf(behaviors), Set.of(), Set.of());
     }
 
     private static void registerIdleGoals(Brain<EntityMaid> brain) {
@@ -122,7 +124,7 @@ public final class MaidBrain {
 
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(beg, homeMeal, joy, stealEdibleMove, stealEdibleUse, supplemented, updateActivity);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getIdleBehaviors()));
-        brain.addActivity(Activity.IDLE, ImmutableList.copyOf(behaviors));
+        brain.addActivity(Activity.IDLE, ImmutableList.copyOf(behaviors), Set.of(), Set.of());
     }
 
     private static void registerWorkGoals(Brain<EntityMaid> brain, EntityMaid maid) {
@@ -147,7 +149,7 @@ public final class MaidBrain {
         for (IExtraMaidBrain extra : ExtraMaidBrainManager.EXTRA_MAID_BRAINS) {
             pairMaidList.addAll(extra.getWorkBehaviors());
         }
-        brain.addActivity(Activity.WORK, ImmutableList.copyOf(pairMaidList));
+        brain.addActivity(Activity.WORK, ImmutableList.copyOf(pairMaidList), Set.of(), Set.of());
     }
 
     private static void registerRestGoals(Brain<EntityMaid> brain) {
@@ -157,7 +159,7 @@ public final class MaidBrain {
 
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(bed, supplemented, updateActivity);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getRestBehaviors()));
-        brain.addActivity(Activity.REST, ImmutableList.copyOf(behaviors));
+        brain.addActivity(Activity.REST, ImmutableList.copyOf(behaviors), Set.of(), Set.of());
     }
 
     private static void registerPanicGoals(Brain<EntityMaid> brain) {
@@ -166,7 +168,7 @@ public final class MaidBrain {
 
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(clearHurt, runAway);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getPanicBehaviors()));
-        brain.addActivity(Activity.PANIC, ImmutableList.copyOf(behaviors));
+        brain.addActivity(Activity.PANIC, ImmutableList.copyOf(behaviors), Set.of(), Set.of());
     }
 
     private static void registerRideIdleGoals(Brain<EntityMaid> brain) {
@@ -177,7 +179,7 @@ public final class MaidBrain {
 
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(beg, homeMeal, look, updateActivity);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getRideIdleBehaviors()));
-        brain.addActivity(InitEntities.RIDE_IDLE.get(), ImmutableList.copyOf(behaviors));
+        brain.addActivity(InitEntities.RIDE_IDLE.get(), ImmutableList.copyOf(behaviors), Set.of(), Set.of());
     }
 
     private static void registerRideWorkGoals(Brain<EntityMaid> brain, EntityMaid maid) {
@@ -196,33 +198,33 @@ public final class MaidBrain {
         for (IExtraMaidBrain extra : ExtraMaidBrainManager.EXTRA_MAID_BRAINS) {
             pairMaidList.addAll(extra.getRideWorkBehaviors());
         }
-        brain.addActivity(InitEntities.RIDE_WORK.get(), ImmutableList.copyOf(pairMaidList));
+        brain.addActivity(InitEntities.RIDE_WORK.get(), ImmutableList.copyOf(pairMaidList), Set.of(), Set.of());
     }
 
     private static void registerRideRestGoals(Brain<EntityMaid> brain) {
         Pair<Integer, BehaviorControl<? super EntityMaid>> updateActivity = Pair.of(99, new MaidUpdateActivityFromSchedule());
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(updateActivity);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getRideRestBehaviors()));
-        brain.addActivity(InitEntities.RIDE_REST.get(), ImmutableList.copyOf(behaviors));
+        brain.addActivity(InitEntities.RIDE_REST.get(), ImmutableList.copyOf(behaviors), Set.of(), Set.of());
     }
 
     private static MaidRunOne getLookAndRandomWalk(Predicate<EntityMaid> enableCondition) {
-        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToPlayer = Pair.of(SetEntityLookTarget.create(EntityType.PLAYER, 5), 1);
+        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToPlayer = Pair.of(SetEntityLookTarget.create(EntityTypes.PLAYER, 5), 1);
         Pair<BehaviorControl<? super EntityMaid>, Integer> lookToMaid = Pair.of(SetEntityLookTarget.create(EntityMaid.TYPE, 5), 1);
-        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToWolf = Pair.of(SetEntityLookTarget.create(EntityType.WOLF, 5), 1);
-        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToCat = Pair.of(SetEntityLookTarget.create(EntityType.CAT, 5), 1);
-        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToParrot = Pair.of(SetEntityLookTarget.create(EntityType.PARROT, 5), 1);
+        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToWolf = Pair.of(SetEntityLookTarget.create(EntityTypes.WOLF, 5), 1);
+        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToCat = Pair.of(SetEntityLookTarget.create(EntityTypes.CAT, 5), 1);
+        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToParrot = Pair.of(SetEntityLookTarget.create(EntityTypes.PARROT, 5), 1);
         Pair<BehaviorControl<? super EntityMaid>, Integer> walkRandomly = Pair.of(RandomStroll.stroll(0.3f, 5, 3), 1);
         Pair<BehaviorControl<? super EntityMaid>, Integer> noLook = Pair.of(new DoNothing(30, 60), 2);
         return new MaidRunOne(ImmutableList.of(lookToPlayer, lookToMaid, lookToWolf, lookToCat, lookToParrot, walkRandomly, noLook), enableCondition);
     }
 
     private static MaidRunOne getLook(Predicate<EntityMaid> enableCondition) {
-        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToPlayer = Pair.of(SetEntityLookTarget.create(EntityType.PLAYER, 5), 1);
+        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToPlayer = Pair.of(SetEntityLookTarget.create(EntityTypes.PLAYER, 5), 1);
         Pair<BehaviorControl<? super EntityMaid>, Integer> lookToMaid = Pair.of(SetEntityLookTarget.create(EntityMaid.TYPE, 5), 1);
-        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToWolf = Pair.of(SetEntityLookTarget.create(EntityType.WOLF, 5), 1);
-        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToCat = Pair.of(SetEntityLookTarget.create(EntityType.CAT, 5), 1);
-        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToParrot = Pair.of(SetEntityLookTarget.create(EntityType.PARROT, 5), 1);
+        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToWolf = Pair.of(SetEntityLookTarget.create(EntityTypes.WOLF, 5), 1);
+        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToCat = Pair.of(SetEntityLookTarget.create(EntityTypes.CAT, 5), 1);
+        Pair<BehaviorControl<? super EntityMaid>, Integer> lookToParrot = Pair.of(SetEntityLookTarget.create(EntityTypes.PARROT, 5), 1);
         Pair<BehaviorControl<? super EntityMaid>, Integer> noLook = Pair.of(new DoNothing(30, 60), 2);
         return new MaidRunOne(ImmutableList.of(lookToPlayer, lookToMaid, lookToWolf, lookToCat, lookToParrot, noLook), enableCondition);
     }

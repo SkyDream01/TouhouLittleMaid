@@ -10,7 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -43,15 +43,9 @@ public class BlockMaidBeacon extends BaseEntityBlock {
     private static final VoxelShape UP_AABB = Block.box(3, 1, 3, 13, 16, 13);
     private static final VoxelShape DOWN_AABB = Block.box(6.5, 0, 6.5, 9.5, 26, 9.5);
 
-    public BlockMaidBeacon() {
-        super(BlockBehaviour.Properties.of().sound(SoundType.WOOD).strength(2, 2).noOcclusion()
-                .lightLevel(s -> s.getValue(POSITION) == Position.DOWN ? 0 : 15));
+    public BlockMaidBeacon(BlockBehaviour.Properties properties) {
+        super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(POSITION, Position.DOWN));
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec((properties) -> new BlockMaidBeacon());
     }
 
     @Override
@@ -75,12 +69,12 @@ public class BlockMaidBeacon extends BaseEntityBlock {
     }
 
     @Override
-    public ItemInteractionResult useItemOn(ItemStack itemStack, BlockState state, Level worldIn, BlockPos pos, Player player, InteractionHand handIn, BlockHitResult hit) {
+    public InteractionResult useItemOn(ItemStack itemStack, BlockState state, Level worldIn, BlockPos pos, Player player, InteractionHand handIn, BlockHitResult hit) {
         if (worldIn.getBlockEntity(pos) instanceof TileEntityMaidBeacon) {
-            if (!worldIn.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            if (!worldIn.isClientSide() && player instanceof ServerPlayer serverPlayer) {
                 PacketDistributor.sendToPlayer(serverPlayer, new OpenBeaconGuiPackage(pos));
             }
-            return ItemInteractionResult.sidedSuccess(worldIn.isClientSide);
+            return InteractionResult.SUCCESS;
         }
         return super.useItemOn(itemStack, state, worldIn, pos, player, handIn, hit);
     }
@@ -92,7 +86,7 @@ public class BlockMaidBeacon extends BaseEntityBlock {
     }
 
     @Override
-    public BlockState updateShape(BlockState stateIn, Direction facing, BlockState facingState, LevelAccessor worldIn, BlockPos currentPos, BlockPos facingPos) {
+    public BlockState updateShape(BlockState stateIn, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos currentPos, Direction facing, BlockPos facingPos, BlockState facingState, net.minecraft.util.RandomSource random) {
         if (facing.getAxis() == Direction.Axis.Y) {
             Position position = stateIn.getValue(POSITION);
             if (position == Position.DOWN && facing == Direction.UP) {
@@ -106,12 +100,12 @@ public class BlockMaidBeacon extends BaseEntityBlock {
                 }
             }
         }
-        return super.updateShape(stateIn, facing, facingState, worldIn, currentPos, facingPos);
+        return super.updateShape(stateIn, level, ticks, currentPos, facing, facingPos, facingState, random);
     }
 
     @Override
     public BlockState playerWillDestroy(Level worldIn, BlockPos pos, BlockState state, Player player) {
-        if (!worldIn.isClientSide && player.isCreative()) {
+        if (!worldIn.isClientSide() && player.isCreative()) {
             Position position = state.getValue(POSITION);
             if (position != Position.DOWN) {
                 BlockPos belowPos = pos.below();
@@ -124,8 +118,6 @@ public class BlockMaidBeacon extends BaseEntityBlock {
         }
         return super.playerWillDestroy(worldIn, pos, state, player);
     }
-
-    @Override
     public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && !isMoving) {
             BlockEntity te = worldIn.getBlockEntity(pos);
@@ -133,16 +125,15 @@ public class BlockMaidBeacon extends BaseEntityBlock {
                 popResource(worldIn, pos, ItemMaidBeacon.tileEntityToItemStack(worldIn.registryAccess(), (TileEntityMaidBeacon) te));
             }
         }
-        super.onRemove(state, worldIn, pos, newState, isMoving);
     }
 
     @Override
     public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.BLOCK;
+        return PushReaction.IMMOVEABLE;
     }
 
     @Override
-    public ItemStack getCloneItemStack(@NotNull BlockState state, @NotNull HitResult target, @NotNull LevelReader world, @NotNull BlockPos pos, @NotNull Player player) {
+    public ItemStack getCloneItemStack(@NotNull LevelReader world, @NotNull BlockPos pos, @NotNull BlockState state, boolean includeData, @NotNull Player player) {
         return new ItemStack(InitItems.MAID_BEACON.get());
     }
 
@@ -151,7 +142,7 @@ public class BlockMaidBeacon extends BaseEntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos blockpos = context.getClickedPos();
         Level world = context.getLevel();
-        int maxHeight = world.getMaxBuildHeight() - 1;
+        int maxHeight = world.getMaxY();
         if (blockpos.getY() < maxHeight && world.getBlockState(blockpos.above()).canBeReplaced(context)) {
             return super.getStateForPlacement(context);
         }

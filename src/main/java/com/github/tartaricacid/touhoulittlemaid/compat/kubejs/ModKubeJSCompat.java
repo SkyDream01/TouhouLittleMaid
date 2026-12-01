@@ -11,7 +11,7 @@ public class ModKubeJSCompat {
     public static boolean ENABLE = false;
 
     public static void maidTipsOverlayInit(MaidTipsOverlay overlay) {
-        if (ENABLE && FMLEnvironment.dist == Dist.CLIENT) {
+        if (ENABLE && FMLEnvironment.getDist() == Dist.CLIENT) {
             MaidRegisterJS.TIPS.register(overlay);
         }
     }

@@ -3,8 +3,8 @@ package com.github.tartaricacid.touhoulittlemaid.client.animation.inner;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.script.GlWrapper;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.script.ModelRendererWrapper;
-import com.github.tartaricacid.touhoulittlemaid.compat.gun.common.GunClientUtil;
-import net.minecraft.resources.ResourceLocation;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.GunClientUtil;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 
@@ -20,30 +20,30 @@ public final class MaidBaseAnimation {
     private static final float[] FIXED_HAND_ROTATION = new float[]{0, 0, 0};
 
     public static void init() {
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/arm/default.js"), getArmDefault());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/arm/swing.js"), getArmSwing());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/beg.js"), getHeadBeg());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/blink.js"), getHeadBlink());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/default.js"), getHeadDefault());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/music_shake.js"), getHeadMusicShake());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/ear_shake.js"), getEarShake());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/ear_beg_shake.js"), getEarBegShake());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/hair_swing.js"), getHairSwing());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/hair_ponytail_swing.js"), getHairPonytailSwing());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/leg/default.js"), getLegDefault());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/sit/default.js"), getSitDefault());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/sit/no_leg.js"), getSitNoLeg());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/sit/skirt_hidden.js"), getSitSkirtHidden());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/sit/skirt_rotation.js"), getSitSkirtRotation());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/sit/skirt_rotation_swing.js"), getSitSkirtRotationSwing());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/status/backpack.js"), getStatusBackpack());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/status/backpack_level.js"), getStatusBackpackLevel());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/status/sasimono.js"), getStatusSasimono());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/tail/default.js"), getTailDefault());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/wing/default.js"), getWingDefault());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/sleep/default.js"), getSleepDefault());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/arm/default.js"), getArmDefault());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/arm/swing.js"), getArmSwing());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/beg.js"), getHeadBeg());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/blink.js"), getHeadBlink());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/default.js"), getHeadDefault());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/music_shake.js"), getHeadMusicShake());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/ear_shake.js"), getEarShake());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/ear_beg_shake.js"), getEarBegShake());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/hair_swing.js"), getHairSwing());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/hair_ponytail_swing.js"), getHairPonytailSwing());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/leg/default.js"), getLegDefault());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/sit/default.js"), getSitDefault());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/sit/no_leg.js"), getSitNoLeg());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/sit/skirt_hidden.js"), getSitSkirtHidden());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/sit/skirt_rotation.js"), getSitSkirtRotation());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/sit/skirt_rotation_swing.js"), getSitSkirtRotationSwing());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/status/backpack.js"), getStatusBackpack());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/status/backpack_level.js"), getStatusBackpackLevel());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/status/sasimono.js"), getStatusSasimono());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/tail/default.js"), getTailDefault());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/wing/default.js"), getWingDefault());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/sleep/default.js"), getSleepDefault());
 
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid.default.js"), getMaidDefault());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid.default.js"), getMaidDefault());
     }
 
     public static IAnimation<Mob> getHeadDefault() {
@@ -248,7 +248,7 @@ public final class MaidBaseAnimation {
                 ModelRendererWrapper legLeft = modelMap.get("legLeft");
                 ModelRendererWrapper legRight = modelMap.get("legRight");
 
-                boolean isFarm = "farm".equals(maid.getTask().getUid().getPath()) && maid.asEntity().swingTime > 0;
+                boolean isFarm = "farm".equals(maid.getTask().getUid().getPath()) && maid.asEntity().getSwingAnimation(1.0F) > 0;
 
                 if (isFarm) {
                     GlWrapper.translate(0, 0.0713625, -0.35876875);
@@ -287,9 +287,9 @@ public final class MaidBaseAnimation {
                 ModelRendererWrapper armLeft = modelMap.get("armLeft");
                 ModelRendererWrapper armRight = modelMap.get("armRight");
 
-                double f1 = 1.0 - Math.pow(1.0 - mob.attackAnim, 4);
+                double f1 = 1.0 - Math.pow(1.0 - mob.getSwingAnimation(1.0F), 4);
                 double f2 = Math.sin(f1 * Math.PI);
-                double f3 = Math.sin(mob.attackAnim * Math.PI) * -0.7 * 0.75;
+                double f3 = Math.sin(mob.getSwingAnimation(1.0F) * Math.PI) * -0.7 * 0.75;
 
                 float[] rotation;
                 if (armLeft != null) {
@@ -309,9 +309,9 @@ public final class MaidBaseAnimation {
                         armLeft.setRotateAngleY(armLeft.getInitRotateAngleY());
                         armLeft.setRotateAngleZ((float) (Math.cos(ageInTicks * 0.05) * 0.05 + armLeft.getInitRotateAngleZ()));
                         // 手部攻击动画
-                        if (mob.attackAnim > 0.0 && isSwingLeftHand(mob)) {
+                        if (mob.getSwingAnimation(1.0F) > 0.0 && isSwingLeftHand(mob)) {
                             armLeft.setRotateAngleX((float) (armLeft.getRotateAngleX() - (f2 * 1.2 + f3)));
-                            armLeft.setRotateAngleZ((float) (armLeft.getRotateAngleZ() + Math.sin(mob.attackAnim * Math.PI) * -0.4));
+                            armLeft.setRotateAngleZ((float) (armLeft.getRotateAngleZ() + Math.sin(mob.getSwingAnimation(1.0F) * Math.PI) * -0.4));
                         }
                         // 使用动画
                         if (mob.isUsingItem() && mob.getUsedItemHand() == InteractionHand.OFF_HAND) {
@@ -337,9 +337,9 @@ public final class MaidBaseAnimation {
                         armRight.setRotateAngleY(armRight.getInitRotateAngleY());
                         armRight.setRotateAngleZ((float) (-Math.cos(ageInTicks * 0.05) * 0.05 + armRight.getInitRotateAngleZ()));
                         // 手部攻击动画
-                        if (mob.attackAnim > 0.0 && !isSwingLeftHand(mob)) {
+                        if (mob.getSwingAnimation(1.0F) > 0.0 && !isSwingLeftHand(mob)) {
                             armRight.setRotateAngleX((float) (armRight.getRotateAngleX() - (f2 * 1.2 + f3)));
-                            armRight.setRotateAngleZ((float) (armRight.getRotateAngleZ() + Math.sin(mob.attackAnim * Math.PI) * -0.4));
+                            armRight.setRotateAngleZ((float) (armRight.getRotateAngleZ() + Math.sin(mob.getSwingAnimation(1.0F) * Math.PI) * -0.4));
                         }
                         // 使用动画
                         if (mob.isUsingItem() && mob.getUsedItemHand() == InteractionHand.MAIN_HAND) {
@@ -672,7 +672,7 @@ public final class MaidBaseAnimation {
     }
 
     private static boolean isSwingLeftHand(Mob maid) {
-        return maid.swingingArm == InteractionHand.OFF_HAND;
+        return java.util.Optional.ofNullable(maid.getCurrentSwing()).map(net.minecraft.world.entity.LivingEntity.SwingDescription::hand).orElse(InteractionHand.MAIN_HAND) == InteractionHand.OFF_HAND;
     }
 
     @Deprecated

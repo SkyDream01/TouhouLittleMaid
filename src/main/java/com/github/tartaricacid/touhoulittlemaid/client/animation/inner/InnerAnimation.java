@@ -1,19 +1,19 @@
 package com.github.tartaricacid.touhoulittlemaid.client.animation.inner;
 
 import com.google.common.collect.Maps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
 
 public final class InnerAnimation {
-    static final HashMap<ResourceLocation, IAnimation<?>> INNER_ANIMATION = Maps.newHashMap();
+    static final HashMap<Identifier, IAnimation<?>> INNER_ANIMATION = Maps.newHashMap();
 
-    public static boolean containsKey(ResourceLocation resourceLocation) {
-        return INNER_ANIMATION.containsKey(resourceLocation);
+    public static boolean containsKey(Identifier Identifier) {
+        return INNER_ANIMATION.containsKey(Identifier);
     }
 
-    public static IAnimation<?> get(ResourceLocation resourceLocation) {
-        return INNER_ANIMATION.get(resourceLocation);
+    public static IAnimation<?> get(Identifier Identifier) {
+        return INNER_ANIMATION.get(Identifier);
     }
 
     public static void init() {

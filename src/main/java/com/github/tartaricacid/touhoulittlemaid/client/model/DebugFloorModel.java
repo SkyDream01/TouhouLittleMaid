@@ -8,14 +8,15 @@ import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class DebugFloorModel extends AbstractModel<Entity> {
-    public static ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "main"), "debug_floor");
+public class DebugFloorModel extends AbstractModel<EntityRenderState> {
+    public static ModelLayerLocation LAYER = new ModelLayerLocation(Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "main"), "debug_floor");
     private final ModelPart floor;
 
     public DebugFloorModel(ModelPart root) {
+        super(root);
         this.floor = root.getChild("floor");
     }
 
@@ -30,11 +31,6 @@ public class DebugFloorModel extends AbstractModel<Entity> {
     }
 
     @Override
-    public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
-        floor.render(poseStack, buffer, packedLight, packedOverlay);
+    public void setupAnim(EntityRenderState state) {
     }
 }

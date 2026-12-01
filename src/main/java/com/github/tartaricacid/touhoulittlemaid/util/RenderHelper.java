@@ -1,12 +1,17 @@
 package com.github.tartaricacid.touhoulittlemaid.util;
 
+import com.github.tartaricacid.simplebedrockmodel.client.bedrock.BedrockModelProvider;
+import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockPart;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Unit;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -14,28 +19,41 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public final class RenderHelper {
+    public static void renderModelToBuffer(Model<?> model, PoseStack poseStack, SubmitNodeCollector bufferIn, RenderType renderType, int lightCoords, int overlayCoords, int tintedColor) {
+        if (model instanceof BedrockModelProvider<?> bedrock) {
+            // Submission is deferred. Subsequent entities/blocks can animate or hide these shared bones before drawing.
+            var parts = bedrock.getModelMap().values().stream().filter(part -> part.parent == null)
+                    .map(BedrockPart::copyForRender).toList();
+            float red = ((tintedColor >>> 16) & 255) / 255.0f;
+            float green = ((tintedColor >>> 8) & 255) / 255.0f;
+            float blue = (tintedColor & 255) / 255.0f;
+            float alpha = ((tintedColor >>> 24) & 255) / 255.0f;
+            bufferIn.submitCustomGeometry(poseStack, renderType, (pose, vertexConsumer) -> {
+                PoseStack ps = new PoseStack();
+                ps.last().set(pose);
+                for (BedrockPart part : parts) {
+                    part.render(ps, vertexConsumer, lightCoords, overlayCoords, red, green, blue, alpha);
+                }
+            });
+            return;
+        }
+        bufferIn.submitCustomGeometry(poseStack, renderType, (pose, vertexConsumer) -> {
+            PoseStack ps = new PoseStack();
+            ps.last().set(pose);
+            model.renderToBuffer(ps, vertexConsumer, lightCoords, overlayCoords, tintedColor);
+        });
+    }
+
+    public static void renderModelToBuffer(Model<?> model, PoseStack poseStack, SubmitNodeCollector bufferIn, RenderType renderType, int lightCoords, int overlayCoords) {
+        renderModelToBuffer(model, poseStack, bufferIn, renderType, lightCoords, overlayCoords, -1);
+    }
+
     public static void renderFloatingText(PoseStack poseStack, String text, Vec3 vec, int color, float scale, float yOffset) {
         renderFloatingText(poseStack, text, vec.x + 0.5, vec.y + 1.5, vec.z + 0.5, color, scale, true, yOffset, true);
     }
 
     public static void renderFloatingText(PoseStack poseStack, String text, double x, double y, double z, int color, float scale, boolean center, float yOffset, boolean seeThrough) {
-        Minecraft minecraft = Minecraft.getInstance();
-        MultiBufferSource.BufferSource buffer = minecraft.renderBuffers().bufferSource();
-        Camera camera = minecraft.gameRenderer.getMainCamera();
-        if (camera.isInitialized()) {
-            Font font = minecraft.font;
-            double viewX = camera.getPosition().x;
-            double viewY = camera.getPosition().y;
-            double viewZ = camera.getPosition().z;
-            poseStack.pushPose();
-            poseStack.translate((float) (x - viewX), (float) (y - viewY) + 0.07F, (float) (z - viewZ));
-            poseStack.mulPose((new Matrix4f()).rotation(camera.rotation()));
-            poseStack.scale(scale, -scale, scale);
-            float fontX = center ? (float) (-font.width(text)) / 2.0F : 0.0F;
-            font.drawInBatch(text, fontX, yOffset, color, false, poseStack.last().pose(), buffer, seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL, 0, 0xf000f0);
-            poseStack.popPose();
-            buffer.endBatch();
-        }
+        // TODO: 26.2 渲染系统重构，renderBuffers/drawInBatch/endBatch 已移除，浮动文本渲染暂时禁用
     }
 
     public static void renderLine(PoseStack poseStack, VertexConsumer consumer, Vec3 start, Vec3 end, float red, float green, float blue) {

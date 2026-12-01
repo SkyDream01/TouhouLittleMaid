@@ -4,9 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import net.minecraft.client.renderer.LightTexture;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.client.renderer.Lightmap;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -14,10 +12,10 @@ import org.joml.Vector3f;
 import javax.annotation.Nullable;
 import java.util.Random;
 
-@OnlyIn(Dist.CLIENT)
 public class BedrockPart {
     private static final Vector3f[] NORMALS = new Vector3f[6];
-    private static final int MAX_LIGHT_TEXTURE = LightTexture.pack(15, 15);
+    // TODO: 26.2 中 Lightmap.pack 被移除，使用常量值替代
+    private static final int MAX_LIGHT_TEXTURE = 15728880;
 
     public final ObjectList<BedrockCube> cubes = new ObjectArrayList<>();
     public final ObjectList<BedrockPart> children = new ObjectArrayList<>();
@@ -52,6 +50,34 @@ public class BedrockPart {
         this.x = x;
         this.y = y;
         this.z = z;
+    }
+
+    public BedrockPart copyPose() {
+        BedrockPart copy = new BedrockPart();
+        copy.restorePose(this);
+        return copy;
+    }
+
+    public void restorePose(BedrockPart pose) {
+        x = pose.x; y = pose.y; z = pose.z;
+        xRot = pose.xRot; yRot = pose.yRot; zRot = pose.zRot;
+        initRotX = pose.initRotX; initRotY = pose.initRotY; initRotZ = pose.initRotZ;
+        offsetX = pose.offsetX; offsetY = pose.offsetY; offsetZ = pose.offsetZ;
+        xScale = pose.xScale; yScale = pose.yScale; zScale = pose.zScale;
+        visible = pose.visible;
+        illuminated = pose.illuminated;
+        mirror = pose.mirror;
+        additionalQuaternion.set(pose.additionalQuaternion);
+    }
+
+    /** Freeze mutable bones, sharing only the immutable cube geometry with the source. */
+    public BedrockPart copyForRender() {
+        BedrockPart copy = copyPose();
+        copy.cubes.addAll(cubes);
+        for (BedrockPart child : children) {
+            copy.addChild(child.copyForRender());
+        }
+        return copy;
     }
 
     public void render(PoseStack poseStack, VertexConsumer consumer, int lightmap, int overlay) {
@@ -110,7 +136,7 @@ public class BedrockPart {
 
     public void translateAndRotateAndScale(PoseStack poseStack) {
         translateAndRotate(poseStack);
-        poseStack.mulPose(additionalQuaternion);
+        poseStack.rotate(additionalQuaternion);
         poseStack.scale(xScale, yScale, zScale);
     }
 

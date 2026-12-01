@@ -3,17 +3,18 @@ package com.github.tartaricacid.touhoulittlemaid.datagen.tag;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.tags.ItemTagsProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.common.data.ItemTagsProvider;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
@@ -58,60 +59,59 @@ public class TagItem extends ItemTagsProvider {
     public static final TagKey<Item> MAID_EAT_BLOCKLIST_ITEM = createTagKey("maid_eat_blocklist_item");
 
     public TagItem(PackOutput pOutput, CompletableFuture<HolderLookup.Provider> pLookupProvider,
-                   CompletableFuture<TagLookup<Block>> pBlockTags, String modId,
-                   @Nullable ExistingFileHelper existingFileHelper) {
-        super(pOutput, pLookupProvider, pBlockTags, modId, existingFileHelper);
+                   CompletableFuture<TagLookup<Block>> pBlockTags, String modId) {
+        super(pOutput, pLookupProvider, modId);
     }
 
     public static TagKey<Item> createTagKey(String name) {
-        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, name));
+        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, name));
     }
 
-    public static TagKey<Item> createTagKey(ResourceLocation resourceLocation) {
-        return TagKey.create(Registries.ITEM, resourceLocation);
+    public static TagKey<Item> createTagKey(Identifier Identifier) {
+        return TagKey.create(Registries.ITEM, Identifier);
     }
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
-        this.tag(GOHEI_ENCHANTABLE).add(InitItems.HAKUREI_GOHEI.asItem());
-        this.tag(GOHEI_ENCHANTABLE).add(InitItems.SANAE_GOHEI.asItem());
+        this.tag(GOHEI_ENCHANTABLE).add(InitItems.HAKUREI_GOHEI.getKey());
+        this.tag(GOHEI_ENCHANTABLE).add(InitItems.SANAE_GOHEI.getKey());
 
-        this.tag(ItemTags.DURABILITY_ENCHANTABLE).add(InitItems.HAKUREI_GOHEI.asItem())
-                .add(InitItems.SANAE_GOHEI.asItem())
-                .add(InitItems.ULTRAMARINE_ORB_ELIXIR.asItem())
-                .add(InitItems.EXPLOSION_PROTECT_BAUBLE.asItem())
-                .add(InitItems.FIRE_PROTECT_BAUBLE.asItem())
-                .add(InitItems.PROJECTILE_PROTECT_BAUBLE.asItem())
-                .add(InitItems.MAGIC_PROTECT_BAUBLE.asItem())
-                .add(InitItems.FALL_PROTECT_BAUBLE.asItem())
-                .add(InitItems.DROWN_PROTECT_BAUBLE.asItem())
-                .add(InitItems.NIMBLE_FABRIC.asItem());
+        this.tag(ItemTags.DURABILITY_ENCHANTABLE).add(InitItems.HAKUREI_GOHEI.getKey())
+                .add(InitItems.SANAE_GOHEI.getKey())
+                .add(InitItems.ULTRAMARINE_ORB_ELIXIR.getKey())
+                .add(InitItems.EXPLOSION_PROTECT_BAUBLE.getKey())
+                .add(InitItems.FIRE_PROTECT_BAUBLE.getKey())
+                .add(InitItems.PROJECTILE_PROTECT_BAUBLE.getKey())
+                .add(InitItems.MAGIC_PROTECT_BAUBLE.getKey())
+                .add(InitItems.FALL_PROTECT_BAUBLE.getKey())
+                .add(InitItems.DROWN_PROTECT_BAUBLE.getKey())
+                .add(InitItems.NIMBLE_FABRIC.getKey());
 
         this.tag(MAID_PLANTABLE_SEEDS)
                 .addTag(ItemTags.VILLAGER_PLANTABLE_SEEDS)
                 .addTag(Tags.Items.SEEDS)
-                .addOptionalTag(ResourceLocation.parse("kaleidoscope_cookery:cookery_mod_seeds"));
-        this.tag(MAID_PLANTABLE_SEEDS).add(Items.NETHER_WART);
+                .addOptionalTag(TagKey.create(Registries.ITEM, Identifier.parse("kaleidoscope_cookery:cookery_mod_seeds")));
+        this.tag(MAID_PLANTABLE_SEEDS).add(BuiltInRegistries.ITEM.getResourceKey(Items.NETHER_WART).orElseThrow());
 
         this.tag(MAID_TAMED_ITEM)
-                .add(Items.CAKE)
-                .addOptionalTag(ResourceLocation.parse("forge:cakes"))
-                .addOptionalTag(ResourceLocation.parse("c:cakes"))
-                .addOptionalTag(ResourceLocation.parse("jmc:cakes"))
-                .addOptional(ResourceLocation.parse("kawaiidishes:cheese_cake"))
-                .addOptional(ResourceLocation.parse("kawaiidishes:honey_cheese_cake"))
-                .addOptional(ResourceLocation.parse("kawaiidishes:chocolate_cheese_cake"))
-                .addOptional(ResourceLocation.parse("kawaiidishes:piece_of_cake"))
-                .addOptional(ResourceLocation.parse("kawaiidishes:piece_of_cheesecake"))
-                .addOptional(ResourceLocation.parse("kawaiidishes:piece_of_chocolate_cheesecake"))
-                .addOptional(ResourceLocation.parse("kawaiidishes:piece_of_honey_cheesecake"));
+                .add(BuiltInRegistries.ITEM.getResourceKey(Items.CAKE).orElseThrow())
+                .addOptionalTag(TagKey.create(Registries.ITEM, Identifier.parse("forge:cakes")))
+                .addOptionalTag(TagKey.create(Registries.ITEM, Identifier.parse("c:cakes")))
+                .addOptionalTag(TagKey.create(Registries.ITEM, Identifier.parse("jmc:cakes")))
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kawaiidishes:cheese_cake")))
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kawaiidishes:honey_cheese_cake")))
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kawaiidishes:chocolate_cheese_cake")))
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kawaiidishes:piece_of_cake")))
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kawaiidishes:piece_of_cheesecake")))
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kawaiidishes:piece_of_chocolate_cheesecake")))
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kawaiidishes:piece_of_honey_cheesecake")));
 
-        tag(MAID_MENDING_BLOCKLIST_ITEM).add(InitItems.ULTRAMARINE_ORB_ELIXIR.get());
-        tag(MAID_VANISHING_BLOCKLIST_ITEM).add(InitItems.ULTRAMARINE_ORB_ELIXIR.get());
+        tag(MAID_MENDING_BLOCKLIST_ITEM).add(InitItems.ULTRAMARINE_ORB_ELIXIR.getKey());
+        tag(MAID_VANISHING_BLOCKLIST_ITEM).add(InitItems.ULTRAMARINE_ORB_ELIXIR.getKey());
 
         // 森罗物语辣椒
         tag(MAID_EAT_BLOCKLIST_ITEM)
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:red_chili"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:green_chili"));
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kaleidoscope_cookery:red_chili")))
+                .addOptional(ResourceKey.create(Registries.ITEM, Identifier.parse("kaleidoscope_cookery:green_chili")));
     }
 }

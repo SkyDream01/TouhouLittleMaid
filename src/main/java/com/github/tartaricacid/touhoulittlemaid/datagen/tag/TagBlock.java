@@ -6,13 +6,14 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.data.BlockTagsProvider;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
@@ -63,19 +64,19 @@ public class TagBlock extends BlockTagsProvider {
     /**
      * CarryOn 黑名单标签，被此标签包含的方块将无法被 CarryOn 抱起
      */
-    public static final TagKey<Block> CARRYON_BLOCK_BLACKLIST = createTagKey(ResourceLocation.parse("carryon:block_blacklist"));
+    public static final TagKey<Block> CARRYON_BLOCK_BLACKLIST = createTagKey(Identifier.parse("carryon:block_blacklist"));
 
     public TagBlock(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider,
-                    String modId, @Nullable ExistingFileHelper existingFileHelper) {
-        super(output, lookupProvider, modId, existingFileHelper);
+                    String modId) {
+        super(output, lookupProvider, modId);
     }
 
     public static TagKey<Block> createTagKey(String name) {
-        return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, name));
+        return TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, name));
     }
 
-    public static TagKey<Block> createTagKey(ResourceLocation resourceLocation) {
-        return TagKey.create(Registries.BLOCK, resourceLocation);
+    public static TagKey<Block> createTagKey(Identifier Identifier) {
+        return TagKey.create(Registries.BLOCK, Identifier);
     }
 
     @Override
@@ -86,110 +87,111 @@ public class TagBlock extends BlockTagsProvider {
                 .addTag(BlockTags.CLIMBABLE);
 
         tag(ALTAR_TORII)
-                .add(Blocks.RED_WOOL, Blocks.RED_CONCRETE)
-                .addOptional(ResourceLocation.parse("biomesoplenty:redwood_planks"));
+                .add(BuiltInRegistries.BLOCK.getResourceKey(Blocks.WOOL.pick(DyeColor.RED)).orElseThrow(),
+                        BuiltInRegistries.BLOCK.getResourceKey(Blocks.CONCRETE.pick(DyeColor.RED)).orElseThrow())
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("biomesoplenty:redwood_planks")));
         tag(ALTAR_PILLAR).addTag(BlockTags.LOGS);
 
         var blacklist = tag(CARRYON_BLOCK_BLACKLIST);
         BuiltInRegistries.BLOCK.keySet().stream().filter(id -> id.getNamespace().equals(TouhouLittleMaid.MOD_ID))
-                .forEach(id -> blacklist.add(BuiltInRegistries.BLOCK.get(id)));
+                .forEach(id -> blacklist.add(ResourceKey.create(Registries.BLOCK, id)));
 
         tag(MAID_SNACK_STAND_BLOCK)
-                .add(InitBlocks.SNACK_CABINET.get())
-                .addOptionalTag(ResourceLocation.parse("kaleidoscope_cookery:table"));
+                .add(InitBlocks.SNACK_CABINET.getKey())
+                .addOptionalTag(TagKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:table")));
 
         tag(SNACK_CABINET_FULL)
                 // 蛋糕全部是完整玻璃橱窗
-                .add(Blocks.CAKE)
-                .addOptionalTag(ResourceLocation.parse("forge:cakes"))
-                .addOptionalTag(ResourceLocation.parse("c:cakes"))
-                .addOptionalTag(ResourceLocation.parse("jmc:cakes"))
+                .add(BuiltInRegistries.BLOCK.getResourceKey(Blocks.CAKE).orElseThrow())
+                .addOptionalTag(TagKey.create(Registries.BLOCK, Identifier.parse("forge:cakes")))
+                .addOptionalTag(TagKey.create(Registries.BLOCK, Identifier.parse("c:cakes")))
+                .addOptionalTag(TagKey.create(Registries.BLOCK, Identifier.parse("jmc:cakes")))
                 // 农夫乐事的盛宴
-                .addOptional(ResourceLocation.parse("farmersdelight:roast_chicken_block"))
-                .addOptional(ResourceLocation.parse("farmersdelight:stuffed_pumpkin_block"))
-                .addOptional(ResourceLocation.parse("farmersdelight:honey_glazed_ham_block"))
-                .addOptional(ResourceLocation.parse("farmersdelight:shepherds_pie_block"))
-                .addOptional(ResourceLocation.parse("farmersdelight:rice_roll_medley_block"));
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:roast_chicken_block")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:stuffed_pumpkin_block")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:honey_glazed_ham_block")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:shepherds_pie_block")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:rice_roll_medley_block")));
 
         tag(SNACK_CABINET_HALF)
                 // 农夫乐事的糕点
-                .addOptional(ResourceLocation.parse("farmersdelight:apple_pie"))
-                .addOptional(ResourceLocation.parse("farmersdelight:sweet_berry_cheesecake"))
-                .addOptional(ResourceLocation.parse("farmersdelight:chocolate_pie"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:apple_pie")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:sweet_berry_cheesecake")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:chocolate_pie")))
                 // 森罗物语的方块菜，后续应该让森罗物语添加专门的 tag
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:dark_cuisine"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:suspicious_stir_fry"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:slime_ball_meal"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:fondant_pie"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:dongpo_pork"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:fondant_spider_eye"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:chorus_fried_egg"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:braised_fish"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:golden_salad"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:spicy_chicken"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:yakitori"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:pan_seared_knight_steak"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:stargazy_pie"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:sweet_and_sour_ender_pearls"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:crystal_lamb_chop"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:blaze_lamb_chop"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:frost_lamb_chop"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:nether_style_sashimi"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:end_style_sashimi"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:desert_style_sashimi"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:tundra_style_sashimi"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:cold_style_sashimi"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:shengjian_mantou"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:candied_potato"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:dough_drop_soup"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:stuffed_tiger_skin_pepper"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:spicy_rabbit_head"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:four_joy_meatball_soup"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:numbing_spicy_chicken"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:fried_caterpillar"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:fried_spring_roll"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:spicy_blood_stew"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:fruit_platter"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:braised_pork_ribs"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:cold_roasted_meat"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:oil_splashed_fish"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:brown_mushroom_pot_soup"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:red_mushroom_pot_soup"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:warped_fungus_pot_soup"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:crimson_fungus_pot_soup"))
-                .addOptional(ResourceLocation.parse("kaleidoscope_cookery:buddha_jumps_over_the_wall"));
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:dark_cuisine")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:suspicious_stir_fry")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:slime_ball_meal")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:fondant_pie")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:dongpo_pork")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:fondant_spider_eye")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:chorus_fried_egg")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:braised_fish")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:golden_salad")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:spicy_chicken")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:yakitori")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:pan_seared_knight_steak")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:stargazy_pie")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:sweet_and_sour_ender_pearls")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:crystal_lamb_chop")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:blaze_lamb_chop")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:frost_lamb_chop")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:nether_style_sashimi")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:end_style_sashimi")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:desert_style_sashimi")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:tundra_style_sashimi")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:cold_style_sashimi")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:shengjian_mantou")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:candied_potato")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:dough_drop_soup")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:stuffed_tiger_skin_pepper")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:spicy_rabbit_head")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:four_joy_meatball_soup")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:numbing_spicy_chicken")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:fried_caterpillar")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:fried_spring_roll")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:spicy_blood_stew")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:fruit_platter")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:braised_pork_ribs")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:cold_roasted_meat")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:oil_splashed_fish")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:brown_mushroom_pot_soup")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:red_mushroom_pot_soup")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:warped_fungus_pot_soup")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:crimson_fungus_pot_soup")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("kaleidoscope_cookery:buddha_jumps_over_the_wall")));
 
         tag(MAID_AVOID_BLOCK)
                 // 怎么能在吃饭的桌子上跳来跳去呢
                 .addTag(MAID_SNACK_STAND_BLOCK)
                 // 机械动力
-                .addOptional(ResourceLocation.parse("create:mechanical_saw"))
-                .addOptional(ResourceLocation.parse("create:crushing_wheel"))
-                .addOptional(ResourceLocation.parse("create:crushing_wheel_controller"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("create:mechanical_saw")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("create:crushing_wheel")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("create:crushing_wheel_controller")))
                 // 黄蜂领域
-                .addOptional(ResourceLocation.parse("the_bumblezone:heavy_air"))
-                .addOptional(ResourceLocation.parse("the_bumblezone:windy_air"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("the_bumblezone:heavy_air")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("the_bumblezone:windy_air")))
                 // 农夫乐事
-                .addOptional(ResourceLocation.parse("farmersdelight:stove"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("farmersdelight:stove")))
                 // 暮色森林
-                .addOptional(ResourceLocation.parse("twilightforest:hedge"))
-                .addOptional(ResourceLocation.parse("twilightforest:fiery_block"))
-                .addOptional(ResourceLocation.parse("twilightforest:knightmetal_block"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("twilightforest:hedge")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("twilightforest:fiery_block")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("twilightforest:knightmetal_block")))
                 // Alex 的洞穴
-                .addOptional(ResourceLocation.parse("alexscaves:primal_magma"))
-                .addOptional(ResourceLocation.parse("alexscaves:primal_magma"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("alexscaves:primal_magma")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("alexscaves:primal_magma")))
                 // MEK 反应堆的聚变堆和超临界移相器
-                .addOptional(ResourceLocation.parse("mekanismgenerators:fusion_reactor_frame"))
-                .addOptional(ResourceLocation.parse("mekanism:sps_casing"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("mekanismgenerators:fusion_reactor_frame")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("mekanism:sps_casing")))
                 // 机械动力附属的铁丝网
-                .addOptional(ResourceLocation.parse("createaddition:barbed_wire"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("createaddition:barbed_wire")))
                 // 沉浸工程的铁丝网
-                .addOptional(ResourceLocation.parse("immersiveengineering:razor_wire"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("immersiveengineering:razor_wire")))
                 // 铁魔法的两个火堆
-                .addOptional(ResourceLocation.parse("irons_spellbooks:brazier"))
-                .addOptional(ResourceLocation.parse("irons_spellbooks:brazier_soul"))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("irons_spellbooks:brazier")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("irons_spellbooks:brazier_soul")))
                 // 刷怪塔实用设备的锥刺和研磨机
-                .addOptional(ResourceLocation.parse("mob_grinding_utils:spikes"))
-                .addOptional(ResourceLocation.parse("mob_grinding_utils:saw"));
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("mob_grinding_utils:spikes")))
+                .addOptional(ResourceKey.create(Registries.BLOCK, Identifier.parse("mob_grinding_utils:saw")));
     }
 }

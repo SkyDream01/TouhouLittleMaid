@@ -6,7 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.*;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.magic.MagicCastingAnimationManager;
 import com.github.tartaricacid.touhoulittlemaid.client.entity.GeckoMaidEntity;
-import com.github.tartaricacid.touhoulittlemaid.compat.gun.common.GunClientUtil;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.GunClientUtil;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -19,7 +19,7 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.resource.GeckoLibCache
 import com.github.tartaricacid.touhoulittlemaid.network.message.MaidAnimationPackage;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -112,7 +112,7 @@ public final class AnimationManager {
             return PlayState.STOP;
         }
         Mob entity = maid.asEntity();
-        if (!entity.swinging && !entity.isUsingItem()) {
+        if (entity.getCurrentSwing() == null && !entity.isUsingItem()) {
             ItemStack offhandItem = entity.getItemInHand(InteractionHand.OFF_HAND);
             if (offhandItem.is(Items.CROSSBOW) && CrossbowItem.isCharged(offhandItem)) {
                 return playAnimation(event, "hold_offhand:charged_crossbow", ILoopType.EDefaultLoopTypes.LOOP);
@@ -125,7 +125,7 @@ public final class AnimationManager {
                 playAnimation(event, "empty", ILoopType.EDefaultLoopTypes.LOOP);
             }
 
-            ResourceLocation id = event.getAnimatableEntity().getAnimationFileLocation();
+            Identifier id = event.getAnimatableEntity().getAnimationFileLocation();
             ConditionalHold conditionalHold = ConditionManager.getHoldOffhand(id);
             if (conditionalHold != null) {
                 String name = conditionalHold.doTest(maid, InteractionHand.OFF_HAND);
@@ -142,7 +142,7 @@ public final class AnimationManager {
         if (maid == null) {
             return PlayState.STOP;
         }
-        if (!maid.asEntity().swinging && !maid.asEntity().isUsingItem()) {
+        if (maid.asEntity().getCurrentSwing() == null && !maid.asEntity().isUsingItem()) {
             ItemStack mainHandItem = maid.asEntity().getItemInHand(InteractionHand.MAIN_HAND);
             PlayState gunHoldAnimation = GunClientUtil.playGunHoldAnimation(mainHandItem, event);
             if (gunHoldAnimation != null) {
@@ -163,7 +163,7 @@ public final class AnimationManager {
                 playAnimation(event, "empty", ILoopType.EDefaultLoopTypes.LOOP);
             }
 
-            ResourceLocation id = event.getAnimatableEntity().getAnimationFileLocation();
+            Identifier id = event.getAnimatableEntity().getAnimationFileLocation();
             ConditionalHold conditionalHold = ConditionManager.getHoldMainhand(id);
             if (conditionalHold != null) {
                 String name = conditionalHold.doTest(maid, InteractionHand.MAIN_HAND);
@@ -188,20 +188,20 @@ public final class AnimationManager {
         if (maid == null) {
             return PlayState.STOP;
         }
-        if (maid.asEntity().swinging && !maid.asEntity().isSleeping()) {
-            if (maid.asEntity().swingTime == 0) {
+        if (maid.asEntity().getCurrentSwing() != null && !maid.asEntity().isSleeping()) {
+            if (maid.asEntity().getSwingAnimation(0.0F) == 0.0F) {
                 // 空动画用于重置 PLAY_ONCE 动画
                 playAnimation(event, "empty", ILoopType.EDefaultLoopTypes.PLAY_ONCE);
             }
-            ResourceLocation id = event.getAnimatableEntity().getAnimationFileLocation();
-            ConditionalSwing conditionalSwing = (maid.asEntity().swingingArm == InteractionHand.MAIN_HAND) ? ConditionManager.getSwingMainhand(id) : ConditionManager.getSwingOffhand(id);
+            Identifier id = event.getAnimatableEntity().getAnimationFileLocation();
+            ConditionalSwing conditionalSwing = (java.util.Optional.ofNullable(maid.asEntity().getCurrentSwing()).map(net.minecraft.world.entity.LivingEntity.SwingDescription::hand).orElse(InteractionHand.MAIN_HAND) == InteractionHand.MAIN_HAND) ? ConditionManager.getSwingMainhand(id) : ConditionManager.getSwingOffhand(id);
             if (conditionalSwing != null) {
-                String name = conditionalSwing.doTest(maid, maid.asEntity().swingingArm);
+                String name = conditionalSwing.doTest(maid, java.util.Optional.ofNullable(maid.asEntity().getCurrentSwing()).map(net.minecraft.world.entity.LivingEntity.SwingDescription::hand).orElse(InteractionHand.MAIN_HAND));
                 if (StringUtils.isNoneBlank(name)) {
                     return playAnimation(event, name, ILoopType.EDefaultLoopTypes.PLAY_ONCE);
                 }
             }
-            String defaultSwing = (maid.asEntity().swingingArm == InteractionHand.MAIN_HAND) ? "swing_hand" : "swing_offhand";
+            String defaultSwing = (java.util.Optional.ofNullable(maid.asEntity().getCurrentSwing()).map(net.minecraft.world.entity.LivingEntity.SwingDescription::hand).orElse(InteractionHand.MAIN_HAND) == InteractionHand.MAIN_HAND) ? "swing_hand" : "swing_offhand";
             return playAnimation(event, defaultSwing, ILoopType.EDefaultLoopTypes.PLAY_ONCE);
         }
         return PlayState.CONTINUE;
@@ -217,7 +217,7 @@ public final class AnimationManager {
                 playAnimation(event, "empty", ILoopType.EDefaultLoopTypes.PLAY_ONCE);
             }
             if (maid.asEntity().getUsedItemHand() == InteractionHand.MAIN_HAND) {
-                ResourceLocation id = event.getAnimatableEntity().getAnimationFileLocation();
+                Identifier id = event.getAnimatableEntity().getAnimationFileLocation();
                 ConditionalUse conditionalUse = ConditionManager.getUseMainhand(id);
                 if (conditionalUse != null) {
                     String name = conditionalUse.doTest(maid, InteractionHand.MAIN_HAND);
@@ -227,7 +227,7 @@ public final class AnimationManager {
                 }
                 return playAnimation(event, "use_mainhand", ILoopType.EDefaultLoopTypes.LOOP);
             } else {
-                ResourceLocation id = event.getAnimatableEntity().getAnimationFileLocation();
+                Identifier id = event.getAnimatableEntity().getAnimationFileLocation();
                 ConditionalUse conditionalUse = ConditionManager.getUseOffhand(id);
                 if (conditionalUse != null) {
                     String name = conditionalUse.doTest(maid, InteractionHand.OFF_HAND);
@@ -286,7 +286,7 @@ public final class AnimationManager {
             return PlayState.STOP;
         }
 
-        ResourceLocation id = event.getAnimatableEntity().getAnimationFileLocation();
+        Identifier id = event.getAnimatableEntity().getAnimationFileLocation();
         ConditionArmor conditionArmor = ConditionManager.getArmor(id);
         if (conditionArmor != null) {
             String name = conditionArmor.doTest(maid, slot);
@@ -295,7 +295,7 @@ public final class AnimationManager {
             }
         }
 
-        ResourceLocation animation = event.getAnimatableEntity().getAnimationFileLocation();
+        Identifier animation = event.getAnimatableEntity().getAnimationFileLocation();
         String defaultName = slot.getName() + ":default";
         if (GeckoLibCache.getInstance().getAnimations().get(animation).animations().containsKey(defaultName)) {
             return playAnimation(event, defaultName, ILoopType.EDefaultLoopTypes.LOOP);
@@ -313,7 +313,7 @@ public final class AnimationManager {
         if (vehicle == null || !vehicle.isAlive()) {
             return null;
         }
-        ResourceLocation id = event.getAnimatableEntity().getAnimationFileLocation();
+        Identifier id = event.getAnimatableEntity().getAnimationFileLocation();
 
         // 如果是坐垫
         if (vehicle instanceof EntityChair) {
@@ -347,7 +347,7 @@ public final class AnimationManager {
             return PlayState.STOP;
         }
 
-        ResourceLocation id = event.getAnimatableEntity().getAnimationFileLocation();
+        Identifier id = event.getAnimatableEntity().getAnimationFileLocation();
         ConditionalPassenger conditionalPassenger = ConditionManager.getPassenger(id);
         if (conditionalPassenger != null) {
             String name = conditionalPassenger.doTest(mob);
@@ -421,7 +421,7 @@ public final class AnimationManager {
     }
 
     private boolean checkSwingAndUse(IMaid maid, InteractionHand hand) {
-        if (maid.asEntity().swinging && maid.asEntity().swingingArm == hand) {
+        if (maid.asEntity().getCurrentSwing() != null && java.util.Optional.ofNullable(maid.asEntity().getCurrentSwing()).map(net.minecraft.world.entity.LivingEntity.SwingDescription::hand).orElse(InteractionHand.MAIN_HAND) == hand) {
             return false;
         }
         return !maid.asEntity().isUsingItem() || maid.asEntity().getUsedItemHand() != hand;

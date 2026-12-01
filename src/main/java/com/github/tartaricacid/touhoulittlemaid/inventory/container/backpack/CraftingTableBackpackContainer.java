@@ -15,8 +15,8 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.SlotItemHandler;
 
 import java.util.Optional;
 
@@ -65,7 +65,7 @@ public class CraftingTableBackpackContainer extends MaidMainContainer {
             ItemStack stack2 = slot.getItem();
             stack1 = stack2.copy();
             if (index == resultSlot.index) {
-                this.access.execute((level, blockPos) -> stack2.getItem().onCraftedBy(stack2, level, player));
+                this.access.execute((level, blockPos) -> stack2.getItem().onCraftedBy(stack2, player));
                 if (!this.moveItemStackTo(stack2, 0, PLAYER_INVENTORY_SIZE, true)) {
                     return ItemStack.EMPTY;
                 }
@@ -90,12 +90,12 @@ public class CraftingTableBackpackContainer extends MaidMainContainer {
                 return ItemStack.EMPTY;
             }
             slot.onTake(player, stack2);
-            // 触发 Shift 点击取出事件
+            // 瑙﹀彂 Shift 鐐瑰嚮鍙栧嚭浜嬩欢
             if (slot instanceof ITriggerSlotChange slotChange) {
                 slotChange.onShiftTakeoff(player, stack1);
             }
             if (index == resultSlot.index) {
-                player.drop(stack2, false);
+                player.drop(stack2, false, net.minecraft.util.Prediction.SERVER_ONLY);
             }
         }
         return stack1;
@@ -112,15 +112,15 @@ public class CraftingTableBackpackContainer extends MaidMainContainer {
     }
 
     private void slotChangedCraftingGrid(AbstractContainerMenu menu, Level level, Player player, CraftingContainer container, ResultContainer result) {
-        if (!level.isClientSide && level.getServer() != null) {
+        if (!level.isClientSide() && level.getServer() != null) {
             ServerPlayer serverPlayer = (ServerPlayer) player;
             ItemStack stack1 = ItemStack.EMPTY;
             CraftingInput craftInput = container.asCraftInput();
             Optional<RecipeHolder<CraftingRecipe>> optional = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftInput, level);
             if (optional.isPresent()) {
                 RecipeHolder<CraftingRecipe> recipe = optional.get();
-                if (result.setRecipeUsed(level, serverPlayer, recipe)) {
-                    ItemStack stack2 = recipe.value().assemble(craftInput, level.registryAccess());
+                if (result.setRecipeUsed(serverPlayer, recipe)) {
+                    ItemStack stack2 = recipe.value().assemble(craftInput);
                     if (stack2.isItemEnabled(level.enabledFeatures())) {
                         stack1 = stack2;
                     }

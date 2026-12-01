@@ -12,11 +12,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import javax.annotation.Nullable;
+import java.util.Set;
 
 public class TileEntityGarageKit extends BlockEntity {
-    public static final BlockEntityType<TileEntityGarageKit> TYPE = BlockEntityType.Builder.of(TileEntityGarageKit::new, InitBlocks.GARAGE_KIT.get()).build(null);
+    public static final BlockEntityType<TileEntityGarageKit> TYPE = new BlockEntityType<>(TileEntityGarageKit::new, Set.of(InitBlocks.GARAGE_KIT.get()));
     private static final String FACING_TAG = "GarageKitFacing";
     private static final String EXTRA_DATA = "ExtraData";
     private Direction facing = Direction.NORTH;
@@ -27,17 +30,20 @@ public class TileEntityGarageKit extends BlockEntity {
     }
 
     @Override
-    public void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        getPersistentData().putString(FACING_TAG, facing.getSerializedName());
-        getPersistentData().put(EXTRA_DATA, extraData);
-        super.saveAdditional(pTag, pRegistries);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        CompoundTag tag = new CompoundTag();
+        tag.putString(FACING_TAG, facing.getSerializedName());
+        tag.put(EXTRA_DATA, extraData);
+        output.store("GarageKitData", CompoundTag.CODEC, tag);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        facing = Direction.byName(getPersistentData().getString(FACING_TAG));
-        extraData = getPersistentData().getCompound(EXTRA_DATA);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        CompoundTag tag = input.read("GarageKitData", CompoundTag.CODEC).orElse(new CompoundTag());
+        facing = Direction.byName(tag.getStringOr(FACING_TAG, ""));
+        extraData = tag.getCompoundOrEmpty(EXTRA_DATA);
     }
 
     @Override

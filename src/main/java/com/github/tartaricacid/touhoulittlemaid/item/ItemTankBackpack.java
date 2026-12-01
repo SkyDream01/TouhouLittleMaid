@@ -7,21 +7,28 @@ import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import static com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.TANK_BACKPACK_TAG;
 
 public class ItemTankBackpack extends ItemMaidBackpack {
+    public ItemTankBackpack(Item.Properties properties) {
+        super(properties);
+    }
+
     public static ItemStack getTankBackpack(HolderLookup.Provider provider, TankBackpackData data) {
         ItemStack backpack = InitItems.TANK_BACKPACK.get().getDefaultInstance();
         CompoundTag tags = backpack.get(TANK_BACKPACK_TAG);
@@ -29,7 +36,15 @@ public class ItemTankBackpack extends ItemMaidBackpack {
             tags = new CompoundTag();
             backpack.set(InitDataComponent.TANK_BACKPACK_TAG, tags);
         }
-        data.getTank().writeToNBT(provider, tags);
+        CompoundTag tankTag = new CompoundTag();
+        FluidStack fluid = data.getFluid();
+        if (!fluid.isEmpty()) {
+            Tag fluidTag = FluidStack.CODEC.encodeStart(NbtOps.INSTANCE, fluid).result().orElse(null);
+            if (fluidTag != null) {
+                tankTag.put("Fluid", fluidTag);
+            }
+        }
+        tags.put("Tanks", tankTag);
         return backpack;
     }
 
@@ -43,10 +58,10 @@ public class ItemTankBackpack extends ItemMaidBackpack {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Item.TooltipContext worldIn, List<Component> tooltip, TooltipFlag flagIn) {
+    public void appendHoverText(ItemStack stack, @Nullable Item.TooltipContext worldIn, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
         CompoundTag nbt = stack.get(TANK_BACKPACK_TAG);
         if (nbt != null) {
-            CompoundTag compound = nbt.getCompound("Fluid");
+            CompoundTag compound = nbt.getCompoundOrEmpty("Tanks").getCompoundOrEmpty("Fluid");
             if (compound.isEmpty() || worldIn == null) {
                 return;
             }
@@ -56,7 +71,7 @@ public class ItemTankBackpack extends ItemMaidBackpack {
             }
 
             MutableComponent fluidInfo;
-            Optional<FluidStack> fluid = FluidStack.parse(registries, compound);
+            Optional<FluidStack> fluid = FluidStack.CODEC.decode(NbtOps.INSTANCE, compound).map(p -> p.getFirst()).result();
             if (fluid.isEmpty()) {
                 return;
             }
@@ -67,7 +82,7 @@ public class ItemTankBackpack extends ItemMaidBackpack {
                 fluidInfo = Component.translatable("tooltips.touhou_little_maid.tank_backpack.fluid",
                         fluidStack.getFluid().getFluidType().getDescription(), fluidStack.getAmount()).withStyle(ChatFormatting.GRAY);
             }
-            tooltip.add(fluidInfo);
+            tooltip.accept(fluidInfo);
         }
     }
 }

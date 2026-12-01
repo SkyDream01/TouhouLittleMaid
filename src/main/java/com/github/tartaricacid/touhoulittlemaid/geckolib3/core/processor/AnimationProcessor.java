@@ -37,7 +37,8 @@ public class AnimationProcessor<T extends AnimatableEntity<?>> {
     private final VariableStorage animationStorage = new VariableStorage();
     private final Random random = new Random();
     private final ConcurrentLinkedQueue<Pair<IValue, Consumer<String>>> pendingValues = new ConcurrentLinkedQueue<>();
-    private final RateLimiter rateLimiter = new RateLimiter(Minecraft.getInstance().getWindow().getRefreshRate());
+    private final RateLimiter rateLimiter = new RateLimiter(Math.max(1, (int) java.util.Optional.ofNullable(Minecraft.getInstance().getWindow().getActiveVideoMode())
+            .map(com.mojang.blaze3d.platform.VideoMode::getRefreshRate).orElse(60.0F).floatValue()));
     private final T animatable;
 
     private List<IValue> initializationValues;

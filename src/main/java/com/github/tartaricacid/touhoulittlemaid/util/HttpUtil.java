@@ -50,6 +50,8 @@ public class HttpUtil {
                     byte[] bytes = new byte[4096];
                     connection = (HttpURLConnection) packUrl.openConnection(proxy);
                     connection.setInstanceFollowRedirects(true);
+                    connection.setConnectTimeout(30000);
+                    connection.setReadTimeout(30000);
                     float fileSize = 0.0F;
                     float requestSize = (float) requestProperties.entrySet().size();
 
@@ -131,8 +133,11 @@ public class HttpUtil {
 
                     if (listener != null) {
                         listener.stop();
-                        return null;
                     }
+                    if (throwable instanceof RuntimeException re) {
+                        throw re;
+                    }
+                    throw new RuntimeException(throwable);
                 }
 
                 return null;

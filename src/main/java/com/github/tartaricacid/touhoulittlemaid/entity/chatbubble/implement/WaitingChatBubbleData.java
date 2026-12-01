@@ -7,27 +7,24 @@ import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.IChatBubbleDat
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 
 public class WaitingChatBubbleData implements IChatBubbleData {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "waiting");
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "waiting");
 
     private final int existTick;
-    private final ResourceLocation bg;
+    private final Identifier bg;
     private final int priority;
     private final Component text;
     private final @Nullable Component secondaryText;
-    private final ResourceLocation icon;
+    private final Identifier icon;
 
-    @OnlyIn(Dist.CLIENT)
     private IChatBubbleRenderer renderer;
 
-    private WaitingChatBubbleData(int existTick, ResourceLocation bg, int priority, Component text,
-                                  @Nullable Component secondaryText, ResourceLocation icon) {
+    private WaitingChatBubbleData(int existTick, Identifier bg, int priority, Component text,
+                                  @Nullable Component secondaryText, Identifier icon) {
         this.existTick = existTick;
         this.bg = bg;
         this.priority = priority;
@@ -36,20 +33,20 @@ public class WaitingChatBubbleData implements IChatBubbleData {
         this.icon = icon;
     }
 
-    public static WaitingChatBubbleData create(int existTick, ResourceLocation bg, int priority, Component text, ResourceLocation icon) {
+    public static WaitingChatBubbleData create(int existTick, Identifier bg, int priority, Component text, Identifier icon) {
         return new WaitingChatBubbleData(existTick, bg, priority, text, null, icon);
     }
 
-    public static WaitingChatBubbleData create(int existTick, ResourceLocation bg, int priority, Component text,
-                                               @Nullable Component secondaryText, ResourceLocation icon) {
+    public static WaitingChatBubbleData create(int existTick, Identifier bg, int priority, Component text,
+                                               @Nullable Component secondaryText, Identifier icon) {
         return new WaitingChatBubbleData(existTick, bg, priority, text, secondaryText, icon);
     }
 
-    public static WaitingChatBubbleData create(Component text, ResourceLocation icon) {
+    public static WaitingChatBubbleData create(Component text, Identifier icon) {
         return new WaitingChatBubbleData(DEFAULT_EXIST_TICK, TYPE_2, DEFAULT_PRIORITY, text, null, icon);
     }
 
-    public static WaitingChatBubbleData create(Component text, @Nullable Component secondaryText, ResourceLocation icon) {
+    public static WaitingChatBubbleData create(Component text, @Nullable Component secondaryText, Identifier icon) {
         return new WaitingChatBubbleData(DEFAULT_EXIST_TICK, TYPE_2, DEFAULT_PRIORITY, text, secondaryText, icon);
     }
 
@@ -59,7 +56,7 @@ public class WaitingChatBubbleData implements IChatBubbleData {
     }
 
     @Override
-    public ResourceLocation id() {
+    public Identifier id() {
         return ID;
     }
 
@@ -69,7 +66,6 @@ public class WaitingChatBubbleData implements IChatBubbleData {
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public IChatBubbleRenderer getRenderer(IChatBubbleRenderer.Position position) {
         if (renderer == null) {
             renderer = new WaitingChatBubbleRenderer(this.bg, this.text, this.secondaryText, this.icon);
@@ -86,25 +82,25 @@ public class WaitingChatBubbleData implements IChatBubbleData {
         @Override
         public IChatBubbleData readFromBuff(FriendlyByteBuf buf) {
             // 往客户端同步的数据里，不需要同步 existTick 和 priority，这两个数据仅在服务端有效
-            ResourceLocation bg = buf.readResourceLocation();
-            Component text = buf.readJsonWithCodec(ComponentSerialization.CODEC);
+            Identifier bg = buf.readIdentifier();
+            Component text = buf.readLenientJsonWithCodec(ComponentSerialization.CODEC);
             Component secondaryText = null;
             if (buf.readBoolean()) {
-                secondaryText = buf.readJsonWithCodec(ComponentSerialization.CODEC);
+                secondaryText = buf.readLenientJsonWithCodec(ComponentSerialization.CODEC);
             }
-            return new WaitingChatBubbleData(DEFAULT_EXIST_TICK, bg, DEFAULT_PRIORITY, text, secondaryText, buf.readResourceLocation());
+            return new WaitingChatBubbleData(DEFAULT_EXIST_TICK, bg, DEFAULT_PRIORITY, text, secondaryText, buf.readIdentifier());
         }
 
         @Override
         public void writeToBuff(FriendlyByteBuf buf, IChatBubbleData data) {
             WaitingChatBubbleData textChat = (WaitingChatBubbleData) data;
-            buf.writeResourceLocation(textChat.bg);
+            buf.writeIdentifier(textChat.bg);
             buf.writeJsonWithCodec(ComponentSerialization.CODEC, textChat.text);
             buf.writeBoolean(textChat.secondaryText != null);
             if (textChat.secondaryText != null) {
                 buf.writeJsonWithCodec(ComponentSerialization.CODEC, textChat.secondaryText);
             }
-            buf.writeResourceLocation(textChat.icon);
+            buf.writeIdentifier(textChat.icon);
         }
     }
 }

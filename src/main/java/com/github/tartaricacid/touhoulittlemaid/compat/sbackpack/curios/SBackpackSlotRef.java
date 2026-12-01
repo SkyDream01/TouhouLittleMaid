@@ -4,9 +4,9 @@ import com.github.tartaricacid.touhoulittlemaid.compat.extracontainer.curios.Cur
 import com.github.tartaricacid.touhoulittlemaid.compat.sbackpack.SBackpackCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemHandlerHelper;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
-import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemHandler;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
 
 import java.util.Set;
@@ -32,10 +32,10 @@ public class SBackpackSlotRef extends CuriosSlotRef {
             return false;
         }
         var wrapper = BackpackWrapper.fromStack(backpackStack);
-        ITrackedContentsItemHandler inv = wrapper.getInventoryForUpgradeProcessing();
+        ITrackedContentsItemResourceHandler inv = wrapper.getInventoryForUpgradeProcessing();
         Set<ItemStackKey> trackedStacks = inv.getTrackedStacks();
         return trackedStacks.stream().anyMatch(key ->
-                ItemStack.isSameItemSameComponents(key.getStack(), itemToCheck));
+                ItemStack.isSameItemSameComponents(key.stack(), itemToCheck));
     }
 
     @Override
@@ -45,8 +45,8 @@ public class SBackpackSlotRef extends CuriosSlotRef {
             return itemStack;
         }
         var wrapper = BackpackWrapper.fromStack(backpackStack);
-        ITrackedContentsItemHandler inv = wrapper.getInventoryForUpgradeProcessing();
-        return ItemHandlerHelper.insertItemStacked(inv, itemStack, simulate);
+        ITrackedContentsItemResourceHandler inv = wrapper.getInventoryForUpgradeProcessing();
+        return net.neoforged.neoforge.transfer.item.ItemUtil.insertItemReturnRemaining(inv, itemStack, simulate, null);
     }
 
     @Override
@@ -57,9 +57,9 @@ public class SBackpackSlotRef extends CuriosSlotRef {
         }
 
         var wrapper = BackpackWrapper.fromStack(backpackStack);
-        ITrackedContentsItemHandler inv = wrapper.getInventoryForUpgradeProcessing();
-        for (int slot = 0; slot < inv.getSlots(); slot++) {
-            ItemStack stackInSlot = inv.getStackInSlot(slot);
+        ITrackedContentsItemResourceHandler inv = wrapper.getInventoryForUpgradeProcessing();
+        for (int slot = 0; slot < inv.size(); slot++) {
+            ItemStack stackInSlot = net.neoforged.neoforge.transfer.item.ItemUtil.getStack(inv, slot);
             if (stackInSlot.isEmpty() || !filter.test(stackInSlot)) {
                 continue;
             }
@@ -69,7 +69,7 @@ public class SBackpackSlotRef extends CuriosSlotRef {
                     ? itemMaxStack
                     : Math.min(maxCount, itemMaxStack);
             int extractCount = Math.min(effectiveMaxCount, stackInSlot.getCount());
-            return inv.extractItem(slot, extractCount, false);
+            return com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler.of(inv).extractItem(slot, extractCount, false);
         }
         return ItemStack.EMPTY;
     }

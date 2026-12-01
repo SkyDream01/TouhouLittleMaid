@@ -17,6 +17,7 @@ import net.neoforged.neoforgespi.locating.IModFile;
 
 import java.util.Collections;
 import java.util.Optional;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 
 public class LegacyPackRepositorySource implements RepositorySource {
@@ -36,7 +37,8 @@ public class LegacyPackRepositorySource implements RepositorySource {
 
     private PathPackResources.PathResourcesSupplier getLegacyPack() {
         IModFile file = ModList.get().getModFileById(TouhouLittleMaid.MOD_ID).getFile();
-        return new PathPackResources.PathResourcesSupplier(file.getSecureJar().getRootPath().resolve(LEGACY_PACK_DIR_NAME));
+        Path rootPath = file.getContents().getContentRoots().iterator().next();
+        return new PathPackResources.PathResourcesSupplier(rootPath.resolve(LEGACY_PACK_DIR_NAME));
     }
 
     @Override

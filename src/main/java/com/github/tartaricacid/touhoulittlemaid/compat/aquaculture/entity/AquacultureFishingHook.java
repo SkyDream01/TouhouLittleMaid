@@ -1,9 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.compat.aquaculture.entity;
 
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.Registries;
+
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
 import com.teammetallurgy.aquaculture.api.fishing.Hook;
 import com.teammetallurgy.aquaculture.api.fishing.Hooks;
+import com.teammetallurgy.aquaculture.init.AquaDataComponents;
 import com.teammetallurgy.aquaculture.init.AquaItems;
 import com.teammetallurgy.aquaculture.init.AquaLootTables;
 import com.teammetallurgy.aquaculture.init.AquaSounds;
@@ -32,7 +36,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
@@ -43,7 +47,7 @@ public class AquacultureFishingHook extends MaidFishingHook implements IEntityWi
     public static final EntityType<AquacultureFishingHook> TYPE = EntityType.Builder.<AquacultureFishingHook>of(AquacultureFishingHook::new, MobCategory.MISC)
             .noSave().noSummon().sized(0.25F, 0.25F)
             .clientTrackingRange(4).updateInterval(5)
-            .build("aquaculture_fishing_hook");
+            .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("touhou_little_maid", "aquaculture_fishing_hook")));
 
     private Hook hook = Hooks.EMPTY;
     private ItemStack fishingLine = ItemStack.EMPTY;
@@ -58,7 +62,7 @@ public class AquacultureFishingHook extends MaidFishingHook implements IEntityWi
                                   @Nonnull Hook hook, @Nonnull ItemStack fishingLine, @Nonnull ItemStack bobber, @Nonnull ItemStack rod) {
         super(TYPE, world, luck, lureSpeed);
         this.setOwner(maid);
-        this.moveTo(pos);
+        this.snapTo(pos.x, pos.y, pos.z);
         this.hook = hook;
         this.fishingLine = fishingLine;
         this.bobber = bobber;
@@ -100,7 +104,7 @@ public class AquacultureFishingHook extends MaidFishingHook implements IEntityWi
         }
         EntityMaid maidOwner = this.getMaidOwner();
         if (this.hasHook() && this.hook.getCatchSound() != null && maidOwner != null) {
-            this.level.playSound(null, maidOwner.blockPosition(), this.hook.getCatchSound(), this.getSoundSource(), 0.1F, 0.1F);
+            this.level().playSound(null, maidOwner.blockPosition(), this.hook.getCatchSound(), this.getSoundSource(), 0.1F, 0.1F);
         }
     }
 
@@ -150,8 +154,8 @@ public class AquacultureFishingHook extends MaidFishingHook implements IEntityWi
 
     private List<ItemStack> getAquaLoot(MinecraftServer server, LootParams lootParams) {
         ResourceKey<LootTable> lootTableLocation;
-        if (this.isLavaHook() && this.level.getFluidState(this.blockPosition()).is(FluidTags.LAVA)) {
-            if (this.level.dimensionType().hasCeiling()) {
+        if (this.isLavaHook() && this.level().getFluidState(this.blockPosition()).is(FluidTags.LAVA)) {
+            if (this.level().dimensionType().hasCeiling()) {
                 lootTableLocation = AquaLootTables.NETHER_FISHING;
             } else {
                 lootTableLocation = AquaLootTables.LAVA_FISHING;
@@ -166,14 +170,17 @@ public class AquacultureFishingHook extends MaidFishingHook implements IEntityWi
     @Override
     protected void afterFishing() {
         super.afterFishing();
-        ItemStackHandler rodHandler = AquaFishingRodItem.getHandler(this.fishingRod);
-        ItemStack bait = rodHandler.getStackInSlot(1);
+        var rodContents = AquaFishingRodItem.getHandler(this.fishingRod);
+        var slots = net.minecraft.core.NonNullList.withSize(Math.max(4, rodContents.getSlots()), ItemStack.EMPTY);
+        rodContents.copyInto(slots);
+        ItemStack bait = slots.get(1);
         if (!bait.isEmpty()) {
-            bait.hurtAndBreak(1, (ServerLevel) this.level, null, item -> {
-                bait.shrink(1);
+            bait.hurtAndBreak(1, (ServerLevel) this.level(), null, item -> {
                 this.playSound(AquaSounds.BOBBER_BAIT_BREAK.get(), 0.7F, 0.2F);
             });
-            rodHandler.setStackInSlot(1, bait);
+            slots.set(1, bait);
+            this.fishingRod.set(AquaDataComponents.ROD_INVENTORY,
+                    net.minecraft.world.item.component.ItemContainerContents.fromItems(slots));
         }
     }
 
@@ -184,7 +191,7 @@ public class AquacultureFishingHook extends MaidFishingHook implements IEntityWi
             rodDamage = currentDamage;
         }
         if (hook != Hooks.EMPTY && hook.getDurabilityChance() > 0) {
-            if (level.random.nextDouble() >= hook.getDurabilityChance()) {
+            if (level.getRandom().nextDouble() >= hook.getDurabilityChance()) {
                 rodItem.hurtAndBreak(rodDamage, maid, EquipmentSlot.MAINHAND);
             }
         } else {
@@ -242,7 +249,7 @@ public class AquacultureFishingHook extends MaidFishingHook implements IEntityWi
 
     @Override
     public void readSpawnData(RegistryFriendlyByteBuf buffer) {
-        Entity owner = this.level.getEntity(buffer.readVarInt());
+        Entity owner = this.level().getEntity(buffer.readVarInt());
         this.setOwner(owner);
         String hookName = buffer.readUtf();
         if (StringUtils.isNoneBlank(hookName)) {

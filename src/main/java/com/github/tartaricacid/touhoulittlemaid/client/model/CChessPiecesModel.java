@@ -5,16 +5,13 @@ import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.SimpleBedro
 import com.github.tartaricacid.touhoulittlemaid.client.resource.BedrockModelLoader;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.world.entity.Entity;
-
-import java.util.Objects;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 public class CChessPiecesModel {
-    private final BedrockPart main;
+    private final String name;
 
     public CChessPiecesModel(String name) {
-        SimpleBedrockModel<Entity> model = BedrockModelLoader.getModel(BedrockModelLoader.CCHESS_PIECES);
-        this.main = Objects.requireNonNull(model).getPart(name);
+        this.name = name;
     }
 
     public static CChessPiecesModel[] initModel() {
@@ -44,6 +41,11 @@ public class CChessPiecesModel {
     }
 
     public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        SimpleBedrockModel<EntityRenderState> model = BedrockModelLoader.getModel(BedrockModelLoader.CCHESS_PIECES);
+        if (model == null) {
+            return;
+        }
+        BedrockPart main = model.getPart(name);
         main.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 }

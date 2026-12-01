@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button;
 
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 
@@ -12,13 +14,19 @@ public class DirectButton extends Button {
         this.direction = direction;
     }
 
+    @Override
+    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        this.extractDefaultSprite(graphics);
+        this.extractDefaultLabel(graphics.textRendererForWidget(this, GuiGraphicsExtractor.HoveredTextEffects.NONE));
+    }
+
 
     public Direction getDirection() {
         return direction;
     }
 
     @Override
-    public void onPress() {
+    public void onPress(InputWithModifiers input) {
         this.direction = Direction.from2DDataValue((direction.get2DDataValue() + 1) % 4);
         this.onPress.onPress(this);
     }

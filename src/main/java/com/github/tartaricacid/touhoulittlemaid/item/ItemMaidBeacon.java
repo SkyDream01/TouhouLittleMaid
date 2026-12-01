@@ -16,12 +16,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.world.item.component.TooltipDisplay;
 
 import javax.annotation.Nullable;
 import java.text.DecimalFormat;
-import java.util.List;
+import java.util.function.Consumer;
 
 import static com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.STORAGE_DATA_TAG;
 
@@ -29,8 +28,8 @@ public class ItemMaidBeacon extends DoubleHighBlockItem {
     public static final DecimalFormat DECIMAL_FORMAT = new DecimalFormat("0.00");
     private static final String NEO_FORGE_DATA_TAG = "NeoForgeData";
 
-    public ItemMaidBeacon() {
-        super(InitBlocks.MAID_BEACON.get(), (new Item.Properties())
+    public ItemMaidBeacon(Item.Properties properties) {
+        super(InitBlocks.MAID_BEACON.get(), (properties)
                 .stacksTo(1)
                 .attributes(ItemAttributeModifiers.builder()
                         .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID, 3, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
@@ -46,24 +45,23 @@ public class ItemMaidBeacon extends DoubleHighBlockItem {
 
     public static void itemStackToTileEntity(ItemStack stack, TileEntityMaidBeacon beacon) {
         CompoundTag tag = stack.get(STORAGE_DATA_TAG);
-        if (tag != null && tag.contains(NEO_FORGE_DATA_TAG, Tag.TAG_COMPOUND)) {
+        if (tag != null && tag.contains(NEO_FORGE_DATA_TAG)) {
             // 正确读取tag数据
-            CompoundTag forgeTag = tag.getCompound(NEO_FORGE_DATA_TAG);
+            CompoundTag forgeTag = tag.getCompoundOrEmpty(NEO_FORGE_DATA_TAG);
             beacon.loadData(forgeTag);
         }
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
-    public void appendHoverText(ItemStack stack, @Nullable Item.TooltipContext worldIn, List<Component> tooltip, TooltipFlag flagIn) {
+    public void appendHoverText(ItemStack stack, @Nullable Item.TooltipContext worldIn, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
         float numPower = 0f;
         CompoundTag tag = stack.get(STORAGE_DATA_TAG);
-        if (tag != null && tag.contains(NEO_FORGE_DATA_TAG, Tag.TAG_COMPOUND)) {
-            CompoundTag forgeTag = tag.getCompound(NEO_FORGE_DATA_TAG);
-            if (forgeTag.contains(TileEntityMaidBeacon.STORAGE_POWER_TAG, Tag.TAG_FLOAT)) {
-                numPower = forgeTag.getFloat(TileEntityMaidBeacon.STORAGE_POWER_TAG);
+        if (tag != null && tag.contains(NEO_FORGE_DATA_TAG)) {
+            CompoundTag forgeTag = tag.getCompoundOrEmpty(NEO_FORGE_DATA_TAG);
+            if (forgeTag.contains(TileEntityMaidBeacon.STORAGE_POWER_TAG)) {
+                numPower = forgeTag.getFloatOr(TileEntityMaidBeacon.STORAGE_POWER_TAG, 0);
             }
         }
-        tooltip.add(Component.translatable("tooltips.touhou_little_maid.maid_beacon.desc", DECIMAL_FORMAT.format(numPower)).withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltips.touhou_little_maid.maid_beacon.desc", DECIMAL_FORMAT.format(numPower)).withStyle(ChatFormatting.GRAY));
     }
 }

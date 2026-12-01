@@ -12,7 +12,7 @@ import com.google.common.collect.Lists;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
@@ -25,7 +25,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import org.apache.commons.lang3.StringUtils;
@@ -40,9 +40,9 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
     public static final Button.OnPress NO_PRESS = (b) -> {
     };
 
-    private static final ResourceLocation BG = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/skin_select.png");
-    private static final ResourceLocation SIDE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/skin_select_side.png");
-    private static final ResourceLocation EMPTY_ICON = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/empty_model_pack_icon.png");
+    private static final Identifier BG = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/skin_select.png");
+    private static final Identifier SIDE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/skin_select_side.png");
+    private static final Identifier EMPTY_ICON = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/empty_model_pack_icon.png");
 
     private static final SimpleTexture EMPTY_ICON_TEXTURE = new SimpleTexture(EMPTY_ICON);
 
@@ -77,6 +77,8 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
         for (CustomModelPack<E> pack : modelPackList) {
             allModelsList.addAll(pack.getModelList());
         }
+
+
     }
 
     /**
@@ -87,7 +89,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
      * @param mouseX  鼠标 x 坐标
      * @param mouseY  鼠标 Y 坐标
      */
-    protected abstract void drawLeftEntity(GuiGraphics graphics, int middleX, int middleY, float mouseX, float mouseY);
+    protected abstract void drawLeftEntity(GuiGraphicsExtractor graphics, int middleX, int middleY, float mouseX, float mouseY);
 
     /**
      * 绘制右侧示例实体
@@ -96,7 +98,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
      * @param posY      实体所在的 y 坐标
      * @param modelItem 该实体应该对应的模型数据
      */
-    protected abstract void drawRightEntity(GuiGraphics graphics, int posX, int posY, E modelItem);
+    protected abstract void drawRightEntity(GuiGraphicsExtractor graphics, int posX, int posY, E modelItem);
 
     /**
      * 打开详情界面
@@ -250,7 +252,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
 
     private Button.OnPress onModelButtonClick(E modelItem) {
         return (button) -> {
-            if (hasShiftDown()) {
+            if (net.minecraft.client.Minecraft.getInstance().hasShiftDown()) {
                 openDetailsGui(entity, modelItem);
             } else {
                 notifyModelChange(entity, modelItem);
@@ -330,21 +332,16 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        super.renderBlurredBackground(partialTicks);
-
-        graphics.pose().translate(0, 0, -100);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
 
         // 中心点
         int middleX = this.width / 2 + 50;
         int middleY = this.height / 2;
 
-        // 绘制灰色默认背景
-        renderBackground(graphics, mouseX, mouseY, partialTicks);
 
         // 绘制 GUI 背景
-        graphics.blit(BG, middleX - 256 / 2, middleY - 80, 0, 0, 256, 180);
-        graphics.blit(SIDE, middleX - 256 / 2 + 250, middleY - 80, 0, 0, 24, 180);
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, BG, middleX - 256 / 2, middleY - 80, 0, 0, 256, 180, 256, 256);
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SIDE, middleX - 256 / 2 + 250, middleY - 80, 0, 0, 24, 180, 256, 256);
 
         // 绘制侧边的滚动条
         drawScrollSide(graphics, middleX, middleY);
@@ -365,32 +362,32 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
         drawTooltips(graphics, mouseX, mouseY, middleX, middleY);
     }
 
-    private void drawButton(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+    private void drawButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         for (Renderable button : this.renderables) {
-            button.render(graphics, mouseX, mouseY, partialTicks);
+            button.extractRenderState(graphics, mouseX, mouseY, partialTicks);
         }
     }
 
-    private void drawScrollSide(GuiGraphics graphics, int middleX, int middleY) {
+    private void drawScrollSide(GuiGraphicsExtractor graphics, int middleX, int middleY) {
         if (canScrollCurrentList()) {
-            graphics.blit(SIDE, middleX - 256 / 2 + 254,
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SIDE, middleX - 256 / 2 + 254,
                     middleY - 61 + (int) (127 * getCurrentScrollPosition()),
-                    24, 0, 12, 15);
+                    24, 0, 12, 15, 256, 256);
         } else {
-            graphics.blit(SIDE, middleX - 256 / 2 + 254,
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SIDE, middleX - 256 / 2 + 254,
                     middleY - 61 + (int) (127 * getCurrentScrollPosition()),
-                    36, 0, 12, 15);
+                    36, 0, 12, 15, 256, 256);
         }
     }
 
-    private void drawTabIcon(GuiGraphics graphics, int middleX, int middleY) {
+    private void drawTabIcon(GuiGraphicsExtractor graphics, int middleX, int middleY) {
         // 模型包的分栏按钮图标
         int size = guiNumber.getTabSize(getPackIndex());
         for (int index = 0; index < size; index++) {
             CustomModelPack<E> pack = modelPackList.get(guiNumber.tabToPackIndex(index, getPageIndex()));
-            ResourceLocation icon = pack.getIcon();
+            Identifier icon = pack.getIcon();
             if (icon != null) {
-                AbstractTexture iconTexture = Minecraft.getInstance().getTextureManager().getTexture(icon, EMPTY_ICON_TEXTURE);
+                AbstractTexture iconTexture = Minecraft.getInstance().getTextureManager().getTexture(icon);
                 if (EMPTY_ICON_TEXTURE.equals(iconTexture)) {
                     icon = EMPTY_ICON;
                 }
@@ -398,14 +395,12 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
                     checkIconAnimation(pack, icon);
                 }
                 if (pack.getIconAnimation() == CustomModelPack.AnimationState.FALSE) {
-                    graphics.blit(icon, middleX - 92 + 28 * index, middleY - 98,
+                    graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon, middleX - 92 + 28 * index, middleY - 98,
                             0, 0, 16, 16, 16, 16);
                 } else {
-                    RenderSystem.setShader(GameRenderer::getPositionTexShader);
-                    RenderSystem.setShaderTexture(0, icon);
                     int time = getTickTime() / pack.getIconDelay();
                     int iconIndex = time % pack.getIconAspectRatio();
-                    graphics.blit(icon, middleX - 92 + 28 * index, middleY - 98,
+                    graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon, middleX - 92 + 28 * index, middleY - 98,
                             0, iconIndex * 16, 16,
                             16, 16, 16 * pack.getIconAspectRatio());
                 }
@@ -417,7 +412,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
         return (int) System.currentTimeMillis() / 50;
     }
 
-    private void checkIconAnimation(CustomModelPack<E> pack, ResourceLocation icon) {
+    private void checkIconAnimation(CustomModelPack<E> pack, Identifier icon) {
         AbstractTexture iconText = getMinecraft().getTextureManager().getTexture(icon);
         if (iconText instanceof SizeTexture sizeTexture) {
             int width = sizeTexture.getWidth();
@@ -436,7 +431,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
     /**
      * 绘制所有的模型实体图案
      */
-    private void drawEntity(GuiGraphics graphics, int middleX, int middleY) {
+    private void drawEntity(GuiGraphicsExtractor graphics, int middleX, int middleY) {
         // 绘制包信息或搜索模式提示
         if (!isSearchMode) {
             // 获取当前包索引得到的模型列表
@@ -480,7 +475,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
     /**
      * 绘制包的文本信息
      */
-    private void drawPackInfoText(GuiGraphics graphics, CustomModelPack<E> pack, int middleX, int middleY) {
+    private void drawPackInfoText(GuiGraphicsExtractor graphics, CustomModelPack<E> pack, int middleX, int middleY) {
         int offsetY = -80;
         int sideMiddleX = (middleX - 256 / 2) / 2;
 
@@ -489,7 +484,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
         List<FormattedText> packSplitName = font.getSplitter().splitLines(packName, (middleX - 256 / 2) - 20, Style.EMPTY);
         for (FormattedText properties : packSplitName) {
             offsetY += 10;
-            graphics.drawCenteredString(font, properties.getString(), sideMiddleX, middleY + offsetY, 0xffffff);
+            graphics.centeredText(font, properties.getString(), sideMiddleX, middleY + offsetY, 0xFFffffff);
         }
 
         // 如果描述不为空，逐行绘制描述
@@ -497,7 +492,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
             List<FormattedText> split = font.getSplitter().splitLines(str, (middleX - 256 / 2) - 20, Style.EMPTY);
             for (FormattedText properties : split) {
                 offsetY += 10;
-                graphics.drawCenteredString(font, properties.getString(), sideMiddleX, middleY + offsetY, 0x777777);
+                graphics.centeredText(font, properties.getString(), sideMiddleX, middleY + offsetY, 0xFF777777);
             }
         }
 
@@ -505,29 +500,29 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
         if (!pack.getAuthor().isEmpty()) {
             for (List<String> textList : Lists.partition(pack.getAuthor(), 2)) {
                 offsetY += 10;
-                graphics.drawCenteredString(font, Component.literal(textList.toString()).withStyle(ChatFormatting.GOLD),
-                        sideMiddleX, middleY + offsetY, 0xffffff);
+                graphics.centeredText(font, Component.literal(textList.toString()).withStyle(ChatFormatting.GOLD),
+                        sideMiddleX, middleY + offsetY, 0xFFffffff);
             }
         }
 
         // 绘制版本信息
         if (pack.getVersion() != null) {
             offsetY += 10;
-            graphics.drawCenteredString(font, Component.translatable("gui.touhou_little_maid.skin.text.version", pack.getVersion())
+            graphics.centeredText(font, Component.translatable("gui.touhou_little_maid.skin.text.version", pack.getVersion())
                             .withStyle(ChatFormatting.DARK_AQUA),
-                    sideMiddleX, middleY + offsetY, 0xffffff);
+                    sideMiddleX, middleY + offsetY, 0xFFffffff);
         }
 
         // 绘制日期信息
         if (pack.getDate() != null) {
             offsetY += 10;
-            graphics.drawCenteredString(font, Component.translatable("gui.touhou_little_maid.skin.text.date", pack.getDate())
+            graphics.centeredText(font, Component.translatable("gui.touhou_little_maid.skin.text.date", pack.getDate())
                             .withStyle(ChatFormatting.GREEN),
-                    sideMiddleX, middleY + offsetY, 0xffffff);
+                    sideMiddleX, middleY + offsetY, 0xFFffffff);
         }
 
         // 绘制最后的翻页数
-        graphics.drawCenteredString(font, String.format("%s/%s", getPageIndex() + 1, guiNumber.getPageSize()), middleX, middleY - 118, 0xffffff);
+        graphics.centeredText(font, String.format("%s/%s", getPageIndex() + 1, guiNumber.getPageSize()), middleX, middleY - 118, 0xFFffffff);
     }
 
     /**
@@ -535,7 +530,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
      * 用遍历方式绘制文本提示，因为绝大多数情况下是空循环体（可能就涉及几个简单的 int 运算）<br>
      * 应该不会存在性能问题<br>
      */
-    private void drawTooltips(GuiGraphics graphics, int mouseX, int mouseY, int middleX, int middleY) {
+    private void drawTooltips(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int middleX, int middleY) {
         // 使用过滤后的列表
         List<E> displayList = getDisplayModelList();
 
@@ -590,7 +585,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
                         tooltips.add(ParseI18n.parse(pack.getPackName()).withStyle(ChatFormatting.BLUE));
                     }
                     // 绘制解析过的文本提示
-                    graphics.renderComponentTooltip(font, tooltips, mouseX, mouseY);
+                    graphics.setComponentTooltipForNextFrame(font, tooltips, mouseX, mouseY);
                 }
 
                 // 往右绘制
@@ -611,7 +606,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
             boolean isyInRange = middleY - 108 < mouseY && mouseY < middleY - 108 + 31;
             if (isxInRange && isyInRange) {
                 CustomModelPack<E> hoverPack = modelPackList.get(guiNumber.tabToPackIndex(index, getPageIndex()));
-                graphics.renderTooltip(font, ParseI18n.parse(hoverPack.getPackName()), mouseX, mouseY);
+                graphics.setTooltipForNextFrame(font, ParseI18n.parse(hoverPack.getPackName()), mouseX, mouseY);
             }
         }
 
@@ -619,7 +614,7 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
         boolean xInRange = (middleX + 122) < mouseX && mouseX < (middleX + 143);
         boolean yInRange = (middleY - 97) < mouseY && mouseY < (middleY - 80);
         if (xInRange && yInRange) {
-            graphics.renderTooltip(font, Component.translatable("gui.touhou_little_maid.skin.button.close"), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, Component.translatable("gui.touhou_little_maid.skin.button.close"), mouseX, mouseY);
         }
     }
 
@@ -651,35 +646,42 @@ public abstract class AbstractModelGui<T extends LivingEntity, E extends IModelI
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         // 处理搜索框的点击事件
-        if (this.searchBox != null && this.searchBox.mouseClicked(mouseX, mouseY, button)) {
+        if (this.searchBox != null && this.searchBox.mouseClicked(event, doubleClick)) {
             this.setFocused(this.searchBox);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+                int modifiers = event.modifiers();
         // 处理搜索框的键盘输入
         if (this.searchBox != null && this.searchBox.isFocused()) {
-            if (this.searchBox.keyPressed(keyCode, scanCode, modifiers)) {
+            if (this.searchBox.keyPressed(event)) {
                 return true;
             }
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char codePoint, int modifiers) {
+    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        char codePoint = (char) event.codepoint();
+        int modifiers = 0;
         // 处理搜索框的字符输入
         if (this.searchBox != null && this.searchBox.isFocused()) {
-            if (this.searchBox.charTyped(codePoint, modifiers)) {
+            if (this.searchBox.charTyped(event)) {
                 return true;
             }
         }
-        return super.charTyped(codePoint, modifiers);
+        return super.charTyped(event);
     }
 
     /**

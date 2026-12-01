@@ -1,12 +1,17 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.Registries;
+
 
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,13 +20,15 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
 public class EntityExtinguishingAgent extends Entity {
     public static final EntityType<EntityExtinguishingAgent> TYPE = EntityType.Builder.<EntityExtinguishingAgent>of(EntityExtinguishingAgent::new, MobCategory.MISC)
-            .sized(0.2f, 0.2f).clientTrackingRange(10).build("extinguishing_agent");
+            .sized(0.2f, 0.2f).clientTrackingRange(10).build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("touhou_little_maid", "extinguishing_agent")));
     private static final int MAX_AGE = 3 * 20;
     private static final int REMOVE_FIRE_AGE = 5;
     private List<Monster> cacheFireImmuneMonster = Lists.newArrayList();
@@ -36,6 +43,11 @@ public class EntityExtinguishingAgent extends Entity {
     }
 
     @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        return false;
+    }
+
+    @Override
     public void baseTick() {
         super.baseTick();
         if (tickCount > MAX_AGE) {
@@ -47,7 +59,7 @@ public class EntityExtinguishingAgent extends Entity {
             this.removeEntityFire();
         }
         this.damageFireImmuneMonster();
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             this.spawnCloudParticle();
         }
         this.playSound(SoundEvents.WOOL_PLACE, 2.0f - (1.8f / MAX_AGE) * tickCount, 0.1f);
@@ -59,7 +71,7 @@ public class EntityExtinguishingAgent extends Entity {
             double offsetX = 2 * random.nextDouble() - 1;
             double offsetY = random.nextDouble() / 2;
             double offsetZ = 2 * random.nextDouble() - 1;
-            level.addParticle(ParticleTypes.CLOUD, false,
+            level.addParticle(ParticleTypes.CLOUD,
                     this.getX() + offsetX, this.getY() + offsetY, this.getZ() + offsetZ,
                     0, 0.1, 0);
         }
@@ -104,10 +116,10 @@ public class EntityExtinguishingAgent extends Entity {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
+    protected void readAdditionalSaveData(ValueInput input) {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
+    protected void addAdditionalSaveData(ValueOutput output) {
     }
 }

@@ -1,6 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -11,6 +11,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -24,15 +26,21 @@ public abstract class TileEntityJoy extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        getPersistentData().putUUID(SIT_ID, this.sitId);
-        super.saveAdditional(pTag, pRegistries);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        CompoundTag tag = new CompoundTag();
+        tag.putLong("most", this.sitId.getMostSignificantBits());
+        tag.putLong("least", this.sitId.getLeastSignificantBits());
+        output.store(SIT_ID, CompoundTag.CODEC, tag);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        this.sitId = getPersistentData().getUUID(SIT_ID);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        CompoundTag tag = input.read(SIT_ID, CompoundTag.CODEC).orElse(new CompoundTag());
+        long most = tag.getLongOr("most", 0);
+        long least = tag.getLongOr("least", 0);
+        this.sitId = new UUID(most, least);
     }
 
     @Override

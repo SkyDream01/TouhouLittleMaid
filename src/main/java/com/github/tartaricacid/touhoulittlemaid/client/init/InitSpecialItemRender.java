@@ -1,14 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.client.init;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
-import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.ReplaceableBakedModel;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.item.ReplaceableResolvedModel;
 import com.github.tartaricacid.touhoulittlemaid.config.subconfig.VanillaConfig;
 import com.google.common.collect.Lists;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.client.resources.model.ResolvedModel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
@@ -22,17 +21,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-@EventBusSubscriber(value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(value = Dist.CLIENT)
 public final class InitSpecialItemRender {
-    private static final List<Triple<ModelResourceLocation, ModelResourceLocation, Supplier<Boolean>>> REPLACEABLE_MODEL_LIST = Lists.newArrayList();
+    private static final List<Triple<Identifier, Identifier, Supplier<Boolean>>> REPLACEABLE_MODEL_LIST = Lists.newArrayList();
 
-    private static final ResourceLocation LIFE_POINT = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "life_point");
-    private static final ResourceLocation POINT_ITEM = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "point_item");
+    private static final Identifier LIFE_POINT = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "life_point");
+    private static final Identifier POINT_ITEM = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "point_item");
 
-    // 祭坛合成占位符的物品模型
-    private static final ModelResourceLocation SPAWN_BOX = standalone("item/spawn_box");
-    private static final ModelResourceLocation REBORN_MAID = standalone("item/reborn_maid");
-    private static final ModelResourceLocation SPAWN_LIGHTNING_BOLT = standalone("item/spawn_lightning_bolt");
+    private static final Identifier SPAWN_BOX = standalone("item/spawn_box");
+    private static final Identifier REBORN_MAID = standalone("item/reborn_maid");
+    private static final Identifier SPAWN_LIGHTNING_BOLT = standalone("item/spawn_lightning_bolt");
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -43,35 +41,34 @@ public final class InitSpecialItemRender {
     }
 
     @SubscribeEvent
-    public static void onBakedModel(ModelEvent.BakingCompleted event) {
-        Map<ModelResourceLocation, BakedModel> registry = event.getModelBakery().getBakedTopLevelModels();
-        for (Triple<ModelResourceLocation, ModelResourceLocation, Supplier<Boolean>> triple : REPLACEABLE_MODEL_LIST) {
-            ReplaceableBakedModel model = new ReplaceableBakedModel(registry.get(triple.getLeft()), registry.get(triple.getMiddle()), triple.getRight());
-            registry.put(triple.getLeft(), model);
-        }
+    public static void onResolvedModel(ModelEvent.BakingCompleted event) {
+        // 26.2: getBakedTopLevelModels() 已移除，resolvedModels 为私有字段，此功能需要重新实现
+        // Map<Identifier, ResolvedModel> registry = event.getModelBakery().getBakedTopLevelModels();
+        // for (Triple<Identifier, Identifier, Supplier<Boolean>> triple : REPLACEABLE_MODEL_LIST) {
+        //     ReplaceableResolvedModel model = new ReplaceableResolvedModel(registry.get(triple.getLeft()), registry.get(triple.getMiddle()), triple.getRight());
+        //     registry.put(triple.getLeft(), model);
+        // }
     }
 
     @SubscribeEvent
-    public static void registerModels(ModelEvent.RegisterAdditional event) {
-        REPLACEABLE_MODEL_LIST.forEach((triple) -> event.register(triple.getMiddle()));
-
-        // 特殊需要额外注册的模型
-        event.register(SPAWN_BOX);
-        event.register(REBORN_MAID);
-        event.register(SPAWN_LIGHTNING_BOLT);
+    public static void registerModels(ModelEvent.RegisterStandalone event) {
+        // 26.2: RegisterStandalone.register 签名变更为 register(StandaloneModelKey<T>, UnbakedStandaloneModel<T>)
+        // REPLACEABLE_MODEL_LIST.forEach((triple) -> event.register(triple.getMiddle()));
+        // event.register(SPAWN_BOX);
+        // event.register(REBORN_MAID);
+        // event.register(SPAWN_LIGHTNING_BOLT);
     }
 
-    public static void addReplaceableModel(Item item, ResourceLocation replacedModel, Supplier<Boolean> isReplace) {
-        ResourceLocation res = BuiltInRegistries.ITEM.getKey(item);
+    public static void addReplaceableModel(Item item, Identifier replacedModel, Supplier<Boolean> isReplace) {
+        Identifier res = BuiltInRegistries.ITEM.getKey(item);
         if (res != null) {
-            ModelResourceLocation rawModelResourceLocation = ModelResourceLocation.inventory(res);
-            ModelResourceLocation replacedModelResourceLocation = ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(replacedModel.getNamespace(), "item/" + replacedModel.getPath()));
+            Identifier rawModelResourceLocation = res;
+            Identifier replacedModelResourceLocation = Identifier.fromNamespaceAndPath(replacedModel.getNamespace(), "item/" + replacedModel.getPath());
             REPLACEABLE_MODEL_LIST.add(Triple.of(rawModelResourceLocation, replacedModelResourceLocation, isReplace));
         }
     }
 
-    private static ModelResourceLocation standalone(String path) {
-        ResourceLocation loc = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, path);
-        return ModelResourceLocation.standalone(loc);
+    private static Identifier standalone(String path) {
+        return Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, path);
     }
 }

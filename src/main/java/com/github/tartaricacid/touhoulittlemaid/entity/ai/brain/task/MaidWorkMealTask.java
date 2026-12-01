@@ -13,7 +13,7 @@ import com.google.common.collect.ImmutableMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.wrapper.RangedWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.RangedWrapper;
 
 import java.util.List;
 
@@ -30,7 +30,7 @@ public class MaidWorkMealTask extends MaidCheckRateTask {
         if (super.checkExtraStartConditions(serverLevel, maid)) {
             String workMealTypeName = Type.WORK_MEAL.getTypeName();
             FavorabilityManager manager = maid.getFavorabilityManager();
-            return !maid.isSleeping() && maid.getTask().enableEating(maid) && manager.canAdd(workMealTypeName);
+            return !maid.isUsingItem() && !maid.isSleeping() && maid.getTask().enableEating(maid) && manager.canAdd(workMealTypeName);
         }
         return false;
     }
@@ -83,7 +83,7 @@ public class MaidWorkMealTask extends MaidCheckRateTask {
                     ItemStack foodStack = backpackInv.extractItem(i, backpackInv.getStackInSlot(i).getCount(), false);
                     ItemStack handStack = itemInHand.copy();
                     maid.setItemInHand(eanHand, foodStack);
-                    maid.memoryHandItemStack(handStack);
+                    maid.memoryHandItemStack(handStack, eanHand);
                     itemInHand = maid.getItemInHand(eanHand);
                     hasFood = true;
                     break swapItemCheck;

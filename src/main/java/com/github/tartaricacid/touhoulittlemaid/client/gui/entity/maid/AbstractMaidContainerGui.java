@@ -10,8 +10,8 @@ import com.github.tartaricacid.touhoulittlemaid.client.gui.sound.MaidSoundPackGu
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button.*;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.CustomPackLoader;
 import com.github.tartaricacid.touhoulittlemaid.compat.ipn.SortButtonScreen;
-import com.github.tartaricacid.touhoulittlemaid.compat.ysm.YsmCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.ysm.event.OpenYsmMaidScreenEvent;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.YsmCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.OpenYsmMaidScreenEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidGomokuAI;
 import com.github.tartaricacid.touhoulittlemaid.entity.favorability.FavorabilityManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -27,23 +27,24 @@ import com.google.common.collect.Maps;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,15 +53,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 import static com.github.tartaricacid.touhoulittlemaid.util.GuiTools.NO_ACTION;
 
 public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> extends AbstractContainerScreen<T> {
-    private static final ResourceLocation BG = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_main.png");
-    private static final ResourceLocation SIDE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_side.png");
-    private static final ResourceLocation BUTTON = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_button.png");
-    private static final ResourceLocation TASK = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_task.png");
+    private static final Identifier BG = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_main.png");
+    private static final Identifier SIDE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_side.png");
+    private static final Identifier BUTTON = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_button.png");
+    private static final Identifier TASK = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_task.png");
 
     private static final DecimalFormat DECIMAL_FORMAT = new DecimalFormat("00");
 
@@ -97,9 +99,7 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     private int counterTime = 0;
 
     public AbstractMaidContainerGui(T screenContainer, Inventory inv, Component titleIn) {
-        super(screenContainer, inv, titleIn);
-        this.imageHeight = 256;
-        this.imageWidth = 256;
+        super(screenContainer, inv, titleIn, 256, 256);
         this.maid = menu.getMaid();
         this.task = menu.getMaid().getTask();
         this.notHiddenTasks = TaskManager.getNotHiddenTaskList(this.maid);
@@ -158,15 +158,24 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     }
 
     @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTicks);
+        if (this.maid == null) {
+            return;
+        }
+        this.renderBg(graphics, partialTicks, mouseX, mouseY);
+    }
+
+    @Override
     @SuppressWarnings("all")
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         // fixme: https://github.com/TartaricAcid/TouhouLittleMaid/issues/416
         // 临时修复，应该采用更好的办法！
         if (this.maid == null) {
             return;
         }
         this.drawModInfo(graphics);
-        super.render(graphics, mouseX, mouseY, partialTicks);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
         drawModInfo(graphics);
         this.drawEffectInfo(graphics);
         this.drawCurrentTaskText(graphics);
@@ -174,26 +183,26 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
         NeoForge.EVENT_BUS.post(new MaidContainerGuiEvent.Render(this, leftPos, topPos,
                 this.eventAddButtons, graphics, mouseX, mouseY, partialTicks));
         // 确保 Tooltip 是最后渲染的
-        this.renderTooltip(graphics, mouseX, mouseY);
+        // this.setTooltipForNextFrame removed;
         NeoForge.EVENT_BUS.post(new MaidContainerGuiEvent.Tooltip(this, leftPos, topPos,
                 this.eventAddButtons, graphics, mouseX, mouseY, partialTicks));
     }
 
     // 其他的渲染
-    protected void renderAddition(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+    protected void renderAddition(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
     }
 
     // 增加一些额外信息，通过截图就能方便作者检查错误
     @SuppressWarnings("all")
-    private void drawModInfo(GuiGraphics graphics) {
-        String minecraftVersion = SharedConstants.getCurrentVersion().getName();
+    private void drawModInfo(GuiGraphicsExtractor graphics) {
+        String minecraftVersion = SharedConstants.getCurrentVersion().name();
         String modVersion = ModList.get().getModFileById(TouhouLittleMaid.MOD_ID).versionString();
         String debugInfo = String.format("%s-%s", minecraftVersion, modVersion);
-        graphics.drawCenteredString(font, debugInfo, leftPos + 80 / 2, topPos - 4, ChatFormatting.GRAY.getColor());
+        graphics.centeredText(font, debugInfo, leftPos + 80 / 2, topPos - 4, 0xFFAAAAAA);
     }
 
     @SuppressWarnings("all")
-    private void drawEffectInfo(GuiGraphics graphics) {
+    private void drawEffectInfo(GuiGraphicsExtractor graphics) {
         if (TASK_LIST_OPEN) {
             return;
         }
@@ -213,7 +222,7 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
                     duration = StringUtil.formatTickDuration(effect.duration(), 20);
                 }
                 text = text.append(CommonComponents.SPACE).append(duration);
-                graphics.drawString(font, text, leftPos - font.width(text) - 3, topPos + yOffset + 5, getPotionColor(effect.category()));
+                graphics.text(font, text, leftPos - font.width(text) - 3, topPos + yOffset + 5, getPotionColor(effect.category()));
                 yOffset += 10;
             }
         }
@@ -223,17 +232,16 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     private int getPotionColor(int category) {
         switch (category) {
             case 0:
-                return ChatFormatting.GREEN.getColor();
+                return 0xFF55FF55;
             case 1:
-                return ChatFormatting.RED.getColor();
+                return 0xFFFF5555;
             default:
-                return ChatFormatting.BLUE.getColor();
+                return 0xFF5555FF;
         }
     }
 
-    @Override
-    protected void renderBg(GuiGraphics graphics, float partialTicks, int x, int y) {
-        graphics.blit(BG, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+    protected void renderBg(GuiGraphicsExtractor graphics, float partialTicks, int x, int y) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos, topPos, 0, 0, imageWidth, imageHeight, 256, 256);
         SortButtonScreen.renderBackground(graphics, leftPos + 249, topPos + 166);
         this.drawMaidCharacter(graphics, x, y);
         this.drawBaseInfoGui(graphics);
@@ -242,9 +250,9 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     }
 
     @Override
-    protected void renderTooltip(GuiGraphics graphics, int x, int y) {
-        graphics.pose().pushPose();
-        super.renderTooltip(graphics, x, y);
+    protected void extractTooltip(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.pose().pushMatrix();
+        super.extractTooltip(graphics, x, y);
         renderTransTooltip(home, graphics, x, y, "gui.touhou_little_maid.button.home");
         renderTransTooltip(pick, graphics, x, y, "gui.touhou_little_maid.button.pickup");
         renderTransTooltip(ride, graphics, x, y, "gui.touhou_little_maid.button.maid_riding_set");
@@ -263,15 +271,14 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
         renderScheduleInfo(graphics, x, y);
         renderTaskButtonInfo(graphics, x, y);
         modelDownload.renderExtraTips(graphics);
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
     }
 
     // 渲染额外的 Tooltip
-    protected void renderAdditionTransTooltip(GuiGraphics graphics, int x, int y) {
+    protected void renderAdditionTransTooltip(GuiGraphicsExtractor graphics, int x, int y) {
     }
 
-    @Override
-    protected void renderLabels(GuiGraphics graphics, int x, int y) {
+    protected void extractLabels(GuiGraphicsExtractor graphics, int x, int y) {
         this.drawTaskPageCount(graphics);
     }
 
@@ -287,14 +294,14 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
                     (b) -> NeoForge.EVENT_BUS.post(new OpenYsmMaidScreenEvent(maid)));
             this.sound = new TouhouImageButton(leftPos + 42, topPos + 14, 9, 9,
                     144, 43, 10, BUTTON,
-                    (b) -> getMinecraft().setScreen(new MaidSoundPackGui(maid)));
+                    (b) -> getMinecraft().setScreenAndShow(new MaidSoundPackGui(maid)));
 
             this.addRenderableWidget(ysmSkin);
             this.addRenderableWidget(sound);
         } else {
             this.sound = new TouhouImageButton(leftPos + 52, topPos + 14, 9, 9,
                     144, 43, 10, BUTTON,
-                    (b) -> getMinecraft().setScreen(new MaidSoundPackGui(maid)));
+                    (b) -> getMinecraft().setScreenAndShow(new MaidSoundPackGui(maid)));
             this.addRenderableWidget(sound);
         }
     }
@@ -372,7 +379,7 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     protected void taskButtonPressed(IMaidTask maidTask, boolean enable) {
         if (enable && maid != null) {
             maid.setTask(maidTask);
-            PacketDistributor.sendToServer(new MaidTaskPackage(maid.getId(), maidTask.getUid()));
+            ClientPacketDistributor.sendToServer(new MaidTaskPackage(maid.getId(), maidTask.getUid()));
         }
     }
 
@@ -445,9 +452,9 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     private void addRideButton() {
         ride = new TouhouStateSwitchButton(leftPos + 51, topPos + 206, 20, 20, maid.isRideable()) {
             @Override
-            public void onClick(double mouseX, double mouseY) {
+            public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
                 this.isStateTriggered = !this.isStateTriggered;
-                PacketDistributor.sendToServer(new MaidConfigPackage(maid.getId(), maid.isHomeModeEnable(), maid.isPickup(), isStateTriggered, maid.getSchedule()));
+                ClientPacketDistributor.sendToServer(new MaidConfigPackage(maid.getId(), maid.isHomeModeEnable(), maid.isPickup(), isStateTriggered, maid.getSchedule()));
             }
         };
         ride.initTextureValues(84, 0, 21, 21, BUTTON);
@@ -457,9 +464,9 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     private void addPickButton() {
         pick = new TouhouStateSwitchButton(leftPos + 30, topPos + 206, 20, 20, maid.isPickup()) {
             @Override
-            public void onClick(double mouseX, double mouseY) {
+            public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
                 this.isStateTriggered = !this.isStateTriggered;
-                PacketDistributor.sendToServer(new MaidConfigPackage(maid.getId(), maid.isHomeModeEnable(), isStateTriggered, maid.isRideable(), maid.getSchedule()));
+                ClientPacketDistributor.sendToServer(new MaidConfigPackage(maid.getId(), maid.isHomeModeEnable(), isStateTriggered, maid.isRideable(), maid.getSchedule()));
             }
         };
         pick.initTextureValues(42, 0, 21, 21, BUTTON);
@@ -469,9 +476,9 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     private void addHomeButton() {
         home = new TouhouStateSwitchButton(leftPos + 9, topPos + 206, 20, 20, maid.isHomeModeEnable()) {
             @Override
-            public void onClick(double mouseX, double mouseY) {
+            public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
                 this.isStateTriggered = !this.isStateTriggered;
-                PacketDistributor.sendToServer(new MaidConfigPackage(maid.getId(), isStateTriggered, maid.isPickup(), maid.isRideable(), maid.getSchedule()));
+                ClientPacketDistributor.sendToServer(new MaidConfigPackage(maid.getId(), isStateTriggered, maid.isPickup(), maid.isRideable(), maid.getSchedule()));
             }
         };
         home.initTextureValues(0, 0, 21, 21, BUTTON);
@@ -483,23 +490,23 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
         this.addRenderableWidget(modelDownload);
     }
 
-    private void drawTaskPageCount(GuiGraphics graphics) {
+    private void drawTaskPageCount(GuiGraphicsExtractor graphics) {
         if (TASK_LIST_OPEN) {
             String text = String.format("%d/%d", TASK_PAGE + 1, (notHiddenTasks.size() - 1) / TASK_COUNT_PER_PAGE + 1);
-            graphics.drawString(font, text, -48, 12, 0x333333, false);
+            graphics.text(font, text, -48, 12, 0xFF333333, false);
         }
     }
 
-    private void drawCurrentTaskText(GuiGraphics graphics) {
+    private void drawCurrentTaskText(GuiGraphicsExtractor graphics) {
         IMaidTask task = maid.getTask();
-        graphics.renderItem(task.getIcon(), leftPos + 6, topPos + 161);
+        graphics.item(task.getIcon(), leftPos + 6, topPos + 161);
         List<FormattedCharSequence> splitTexts = font.split(task.getName(), 42);
         if (!splitTexts.isEmpty()) {
-            graphics.drawString(font, splitTexts.getFirst(), leftPos + 28, topPos + 165, 0x333333, false);
+            graphics.text(font, splitTexts.getFirst(), leftPos + 28, topPos + 165, 0xFF333333, false);
         }
     }
 
-    private void renderMaidInfo(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void renderMaidInfo(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (info.isHovered()) {
             List<Component> list = Lists.newArrayList();
             String prefix = "§a█ ";
@@ -540,17 +547,17 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
                             .append(": ").withStyle(ChatFormatting.AQUA))
                     .append(Component.translatable("tooltips.touhou_little_maid.info.game_skill.gomoku", maid.getGameRecordManager().getGomokuWinCount(), MaidGomokuAI.getRank(maid))));
 
-            graphics.renderComponentTooltip(font, list, mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, list, Optional.empty(), mouseX, mouseY);
         }
     }
 
-    private void renderScheduleInfo(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void renderScheduleInfo(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (scheduleButton.isHovered()) {
-            graphics.renderComponentTooltip(font, scheduleButton.getTooltips(), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, scheduleButton.getTooltips(), Optional.empty(), mouseX, mouseY);
         }
     }
 
-    private void renderTaskButtonInfo(GuiGraphics graphics, int x, int y) {
+    private void renderTaskButtonInfo(GuiGraphicsExtractor graphics, int x, int y) {
         this.renderables.stream().filter(b -> b instanceof ITooltipButton).forEach(b -> {
             ITooltipButton tooltipButton = (ITooltipButton) b;
             if (tooltipButton.isTooltipHovered()) {
@@ -559,74 +566,78 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
         });
     }
 
-    private void drawMaidCharacter(GuiGraphics graphics, int x, int y) {
-        InventoryScreen.renderEntityInInventoryFollowsMouse(
+    private void drawMaidCharacter(GuiGraphicsExtractor graphics, int x, int y) {
+        int x0 = leftPos + 6, y0 = topPos + 12, x1 = leftPos + 73, y1 = topPos + 124;
+        float xAngle = (float) Math.atan((x - (x0 + x1) / 2.0) / 40.0);
+        float yAngle = (float) Math.atan((y - (y0 + y1) / 2.0) / 40.0);
+        InventoryScreen.renderEntityInInventoryFollowsAngle(
                 graphics,
-                leftPos + 6,
-                topPos + 12,
-                leftPos + 73,
-                topPos + 124,
+                x0,
+                y0,
+                x1,
+                y1,
                 40,
                 0.1F,
-                x,
-                y,
+                xAngle,
+                yAngle,
                 maid);
     }
 
-    private void drawTaskListBg(GuiGraphics graphics) {
+    private void drawTaskListBg(GuiGraphicsExtractor graphics) {
         if (TASK_LIST_OPEN) {
             Rect2i taskListArea = getTaskListArea();
-            graphics.blit(TASK, taskListArea.getX(), taskListArea.getY(), 0, 0, taskListArea.getWidth(), taskListArea.getHeight());
+            graphics.blit(RenderPipelines.GUI_TEXTURED, TASK, taskListArea.getX(), taskListArea.getY(), 0, 0, taskListArea.getWidth(), taskListArea.getHeight(), 256, 256);
         }
     }
 
     @SuppressWarnings("all")
-    private void drawBaseInfoGui(GuiGraphics graphics) {
-        graphics.pose().translate(0, 0, 200);
+    private void drawBaseInfoGui(GuiGraphicsExtractor graphics) {
+
         {
-            graphics.blit(SIDE, leftPos + 53, topPos + 113, 0, 0, 9, 9);
-            graphics.blit(SIDE, leftPos + 5, topPos + 113, 0, 9, 47, 9);
+
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 53, topPos + 113, 0, 0, 9, 9, 256, 256);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 5, topPos + 113, 0, 9, 47, 9, 256, 256);
             double hp = maid.getHealth() / maid.getMaxHealth();
-            graphics.blit(SIDE, leftPos + 7, topPos + 115, 2, 18, (int) (43 * hp), 5);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 7, topPos + 115, 2, 18, (int) (43 * hp), 5, 256, 256);
             drawNumberScale(graphics, maid.getHealth(), leftPos + 63, topPos + 114);
         }
         {
-            graphics.blit(SIDE, leftPos + 53, topPos + 124, 9, 0, 9, 9);
-            graphics.blit(SIDE, leftPos + 5, topPos + 124, 0, 9, 47, 9);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 53, topPos + 124, 9, 0, 9, 9, 256, 256);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 5, topPos + 124, 0, 9, 47, 9, 256, 256);
             double armor = Math.min(maid.getAttributeValue(Attributes.ARMOR) / 20, 1.0);
-            graphics.blit(SIDE, leftPos + 7, topPos + 126, 2, 23, (int) (43 * armor), 5);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 7, topPos + 126, 2, 23, (int) (43 * armor), 5, 256, 256);
             drawNumberScale(graphics, maid.getArmorValue(), leftPos + 63, topPos + 125);
         }
         {
-            graphics.blit(SIDE, leftPos + 53, topPos + 135, 18, 0, 9, 9);
-            graphics.blit(SIDE, leftPos + 5, topPos + 135, 0, 9, 47, 9);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 53, topPos + 135, 18, 0, 9, 9, 256, 256);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 5, topPos + 135, 0, 9, 47, 9, 256, 256);
 
             int exp = maid.getExperience();
             int count = exp / 120;
             double percent = (exp % 120) / 120.0;
-            graphics.blit(SIDE, leftPos + 7, topPos + 137, 2, 28, (int) (43 * percent), 5);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 7, topPos + 137, 2, 28, (int) (43 * percent), 5, 256, 256);
             drawNumberScale(graphics, count, leftPos + 63, topPos + 136);
         }
         {
-            graphics.blit(SIDE, leftPos + 53, topPos + 146, 27, 0, 9, 9);
-            graphics.blit(SIDE, leftPos + 5, topPos + 146, 0, 9, 47, 9);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 53, topPos + 146, 27, 0, 9, 9, 256, 256);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 5, topPos + 146, 0, 9, 47, 9, 256, 256);
             FavorabilityManager manager = maid.getFavorabilityManager();
             double percent = manager.getLevelPercent();
-            graphics.blit(SIDE, leftPos + 7, topPos + 148, 2, 33, (int) (43 * percent), 5);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 7, topPos + 148, 2, 33, (int) (43 * percent), 5, 256, 256);
             drawNumberScale(graphics, manager.getLevel(), leftPos + 63, topPos + 147);
         }
 
-        graphics.blit(SIDE, leftPos + 94, topPos + 7, 107, 0, 149, 21);
-        graphics.blit(SIDE, leftPos + 6, topPos + 178, 0, 47, 67, 25);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 94, topPos + 7, 107, 0, 149, 21, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 6, topPos + 178, 0, 47, 67, 25, 256, 256);
     }
 
     @SuppressWarnings("all")
-    private void drawNumberScale(GuiGraphics graphics, double value, int posX, int posY) {
+    private void drawNumberScale(GuiGraphicsExtractor graphics, double value, int posX, int posY) {
         String text = formatScale((long) value);
-        graphics.pose().pushPose();
-        graphics.pose().scale(0.5f, 0.5f, 1);
-        graphics.drawString(font, text, posX * 2, posY * 2 + font.lineHeight / 2, ChatFormatting.DARK_GRAY.getColor(), false);
-        graphics.pose().popPose();
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(0.5f, 0.5f);
+        graphics.text(font, text, posX * 2, posY * 2, 0xFFFFFFFF);
+        graphics.pose().popMatrix();
     }
 
 
@@ -669,7 +680,7 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     protected void containerTick() {
         counterTime += 1;
         if (counterTime % 20 == 0 && maid != null) {
-            PacketDistributor.sendToServer(new RequestEffectPackage(maid.getId()));
+            ClientPacketDistributor.sendToServer(new RequestEffectPackage(maid.getId()));
         }
     }
 
@@ -718,18 +729,18 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
         return eventAddButtons;
     }
 
-    private void renderTransTooltip(TouhouImageButton button, GuiGraphics graphics, int x, int y, String key) {
+    private void renderTransTooltip(TouhouImageButton button, GuiGraphicsExtractor graphics, int x, int y, String key) {
         if (button.isHovered()) {
-            graphics.renderComponentTooltip(font, Collections.singletonList(Component.translatable(key)), x, y);
+            graphics.setTooltipForNextFrame(font, Collections.singletonList(Component.translatable(key)), Optional.empty(), x, y);
         }
     }
 
-    private void renderTransTooltip(TouhouStateSwitchButton button, GuiGraphics graphics, int x, int y, String key) {
+    private void renderTransTooltip(TouhouStateSwitchButton button, GuiGraphicsExtractor graphics, int x, int y, String key) {
         if (button.isHovered()) {
-            graphics.renderComponentTooltip(font, Lists.newArrayList(
+            graphics.setTooltipForNextFrame(font, Lists.newArrayList(
                     Component.translatable(key + "." + button.isStateTriggered()),
                     Component.translatable(key + ".desc")
-            ), x, y);
+            ), Optional.empty(), x, y);
         }
     }
 
@@ -744,7 +755,7 @@ public abstract class AbstractMaidContainerGui<T extends AbstractMaidContainer> 
     }
 
     // 绘制侧边栏底部贴图
-    private void drawSideTabGui(GuiGraphics graphics, float partialTicks, int x, int y) {
-        graphics.blit(SIDE, leftPos + 251 + 5, topPos + 28 + 9, 235, 107, 21, 50);
+    private void drawSideTabGui(GuiGraphicsExtractor graphics, float partialTicks, int x, int y) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos + 251 + 5, topPos + 28 + 9, 235, 107, 21, 50, 256, 256);
     }
 }

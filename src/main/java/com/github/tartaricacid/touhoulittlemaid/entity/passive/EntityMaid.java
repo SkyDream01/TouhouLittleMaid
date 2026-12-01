@@ -1,7 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.InventoryView;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockPart;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.ComponentSerializerHelper;
 import com.github.tartaricacid.touhoulittlemaid.advancements.maid.TriggerType;
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.entity.MaidAIChatManager;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
@@ -17,9 +19,9 @@ import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.BedrockMode
 import com.github.tartaricacid.touhoulittlemaid.client.resource.CustomPackLoader;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.MaidModelInfo;
 import com.github.tartaricacid.touhoulittlemaid.compat.curios.CuriosCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.slashblade.SlashBladeCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.ysm.YsmCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.ysm.event.YsmMaidClientTickEvent;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.SlashBladeCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.YsmCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.YsmMaidClientTickEvent;
 import com.github.tartaricacid.touhoulittlemaid.config.ServerConfig;
 import com.github.tartaricacid.touhoulittlemaid.config.subconfig.MaidConfig;
 import com.github.tartaricacid.touhoulittlemaid.config.subconfig.MiscConfig;
@@ -59,6 +61,9 @@ import com.github.tartaricacid.touhoulittlemaid.network.message.PlayMaidSoundPac
 import com.github.tartaricacid.touhoulittlemaid.network.message.SendEffectPackage;
 import com.github.tartaricacid.touhoulittlemaid.network.message.SyncYsmMaidDataPackage;
 import com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidDataStorage;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidItemUseTime;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidOwnerData;
 import com.github.tartaricacid.touhoulittlemaid.util.ParseI18n;
 import com.github.tartaricacid.touhoulittlemaid.util.TeleportHelper;
 import com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager;
@@ -66,24 +71,30 @@ import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 import com.google.common.collect.Lists;
 import com.mojang.serialization.Dynamic;
 import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.*;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -93,6 +104,7 @@ import net.minecraft.stats.Stats;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
+import net.minecraft.util.profiling.Profiler;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
@@ -112,7 +124,7 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.CrossbowAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.*;
@@ -121,7 +133,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -135,24 +147,25 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
-import net.neoforged.neoforge.items.wrapper.EntityArmorInvWrapper;
-import net.neoforged.neoforge.items.wrapper.EntityHandsInvWrapper;
-import net.neoforged.neoforge.items.wrapper.RangedWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemHandlerHelper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.CombinedInvWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.RangedWrapper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.mutable.MutableFloat;
@@ -168,10 +181,11 @@ import static com.github.tartaricacid.touhoulittlemaid.init.InitDataAttachment.M
 import static com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.MODEL_ID_TAG_NAME;
 import static net.neoforged.neoforge.common.CommonHooks.onLivingDamagePost;
 import static net.neoforged.neoforge.common.CommonHooks.onLivingDamagePre;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
 public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMaid {
     public static final EntityType<EntityMaid> TYPE = EntityType.Builder.<EntityMaid>of(EntityMaid::new, MobCategory.CREATURE)
-            .sized(0.6f, 1.5f).clientTrackingRange(10).build("maid");
+            .sized(0.6f, 1.5f).clientTrackingRange(10).build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.parse("touhou_little_maid:maid")));
 
     // YSM 女仆兼容内容
     public static final String IS_YSM_MODEL_TAG = "IsYsmModel";
@@ -182,21 +196,22 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     public static final String YSM_ROAMING_VARS_TAG = "YsmRoamingVars";
     public static final String YSM_ROAMING_UPDATE_FLAG_TAG = "YsmRoamingUpdateFlag";
 
-    // 女仆默认属性
+    // 女仆默认属�?
     public static final String MODEL_ID_TAG = MODEL_ID_TAG_NAME;
     public static final String SOUND_PACK_ID_TAG = "SoundPackId";
     public static final String MAID_BACKPACK_TYPE = "MaidBackpackType";
     public static final String MAID_INVENTORY_TAG = "MaidInventory";
     public static final String MAID_BAUBLE_INVENTORY_TAG = "MaidBaubleInventory";
     public static final String MAID_HIDE_INVENTORY_TAG = "MaidHideInventory";
+    private static final String TEMPORARY_USE_HAND_TAG = "MaidTemporaryUseHand";
     public static final String MAID_TASK_INVENTORY_TAG = "MaidTaskInventory";
     public static final String EXPERIENCE_TAG = "MaidExperience";
 
-    // AI 超时检测
+    // AI 超时检�?
     private static final long WARNING_TIME_NANOS = Duration.ofMillis(50L).toNanos();
-    // 女仆传送到主人处的最大尝试次数
+    // 女仆传送到主人处的最大尝试次�?
     private static final int MAX_TELEPORT_ATTEMPTS_TIMES = 10;
-    // 饰品栏容量
+    // 饰品栏容�?
     public static final int BAUBLE_INV_SIZE = 30;
 
     // YSM 女仆兼容同步数据
@@ -225,11 +240,11 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     private static final EntityDataAccessor<ItemStack> BACKPACK_ITEM_SHOW = SynchedEntityData.defineId(EntityMaid.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<String> BACKPACK_FLUID = SynchedEntityData.defineId(EntityMaid.class, EntityDataSerializers.STRING);
 
-    // 给卓越前线之类的枪械模组使用的，标记女仆是否处于 aim 状态
+    // 给卓越前线之类的枪械模组使用的，标记女仆是否处于 aim 状�?
     private static final EntityDataAccessor<Boolean> DATA_IS_AIMING = SynchedEntityData.defineId(EntityMaid.class, EntityDataSerializers.BOOLEAN);
 
-    // 游戏数据记录，包括赢棋次数和赢棋状态
-    static final EntityDataAccessor<CompoundTag> GAME_SKILL = SynchedEntityData.defineId(EntityMaid.class, EntityDataSerializers.COMPOUND_TAG);
+    // 游戏数据记录，包括赢棋次数和赢棋状�?
+    static final EntityDataAccessor<CompoundTag> GAME_SKILL = SynchedEntityData.defineId(EntityMaid.class, InitEntities.COMPOUND_TAG_DATA_SERIALIZER);
     static final EntityDataAccessor<Byte> GAME_STATUE = SynchedEntityData.defineId(EntityMaid.class, EntityDataSerializers.BYTE);
 
     // 给 MaidConfigManager 用的，必须在这里声明，避免 ID 不同步
@@ -246,9 +261,9 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     static final EntityDataAccessor<Boolean> ACTIVE_CLIMBING = SynchedEntityData.defineId(EntityMaid.class, EntityDataSerializers.BOOLEAN);
 
     /**
-     * 开辟空间给任务存储使用,也便于附属模组存储数据
+     * 开辟空间给任务存储使用,也便于附属模组存储数�?
      */
-    private static final EntityDataAccessor<CompoundTag> TASK_DATA_SYNC = SynchedEntityData.defineId(EntityMaid.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> TASK_DATA_SYNC = SynchedEntityData.defineId(EntityMaid.class, InitEntities.COMPOUND_TAG_DATA_SERIALIZER);
     private static final String TASK_TAG = "MaidTask";
     private static final String STRUCK_BY_LIGHTNING_TAG = "StruckByLightning";
     private static final String INVULNERABLE_TAG = "Invulnerable";
@@ -259,20 +274,21 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     private static final String STRUCTURE_SPAWN_TAG = "StructureSpawn";
     private static final String DEFAULT_MODEL_ID = "touhou_little_maid:hakurei_reimu";
 
-    // 弃用数据，仅用于旧版存档的迁移
+    // 弃用数据，仅用于旧版存档的迁�?
     private static final @Deprecated String BACKPACK_LEVEL_TAG = "MaidBackpackLevel";
     private static final @Deprecated String RESTRICT_CENTER_TAG = "MaidRestrictCenter";
 
     public final ItemStack[] handItemsForAnimation = new ItemStack[]{ItemStack.EMPTY, ItemStack.EMPTY};
 
     // 物品存储相关
-    private final EntityArmorInvWrapper armorInvWrapper = new EntityArmorInvWrapper(this);
-    private final EntityHandsInvWrapper handsInvWrapper = new MaidHandsInvWrapper(this);
+    private final InventoryView armorInvWrapper = InventoryView.equipment(this, EquipmentSlot.Type.HUMANOID_ARMOR);
+    private final MaidHandsInvWrapper handsInvWrapper = new MaidHandsInvWrapper(this);
     private final ItemStackHandler maidInv = new MaidBackpackHandler(36, this);
     private final BaubleItemHandler maidBauble = new BaubleItemHandler(BAUBLE_INV_SIZE);
     // 用于暂存副手物品的物品栏
     private final ItemStackHandler hideInv = new ItemStackHandler(1);
-    // 用于工作任务可能需要的物品栏
+    private @Nullable InteractionHand temporaryUseHand;
+    // 用于工作任务可能需要的物品�?
     private final ItemStackHandler taskInv = new ItemStackHandler(9);
 
     private final MaidKillRecordManager killRecordManager = new MaidKillRecordManager();
@@ -320,11 +336,11 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
      */
     private boolean structureSpawn = false;
     /**
-     * 女仆主动爬行标志位，用于管控女仆当前时刻需不需要攀爬
+     * 女仆主动爬行标志位，用于管控女仆当前时刻需不需要攀�?
      */
     private boolean canClimb = false;
     /**
-     * 一个记录女仆已经生成墓碑的变量，避免死亡重复生成墓碑
+     * 一个记录女仆已经生成墓碑的变量，避免死亡重复生成墓�?
      */
     private boolean alreadyDropped = false;
 
@@ -340,7 +356,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
 
         // 尝试修复 https://github.com/TartaricAcid/TouhouLittleMaid/issues/631
         ResourceKey<Level> dimension = Objects.requireNonNullElse(world.dimension(), Level.OVERWORLD);
-        this.schedulePos = new SchedulePos(BlockPos.ZERO, dimension.location());
+        this.schedulePos = new SchedulePos(BlockPos.ZERO, dimension.identifier());
 
         this.moveControl = new MaidMoveControl(this);
         this.swimManager = new MaidSwimManager(this);
@@ -357,24 +373,24 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     /**
-     * 如果其他模组想要给女仆添加额外属性
+     * 如果其他模组想要给女仆添加额外属�?
      * <p>
      * 可通过 forge 的 EntityAttributeModificationEvent 添加
      */
     public static AttributeSupplier.Builder createAttributes() {
         return LivingEntity.createLivingAttributes()
-                // 目前仅用于寻路，女仆最大可寻路 64 格
+                // 目前仅用于寻路，女仆最大可寻路 64 �?
                 .add(Attributes.FOLLOW_RANGE, 64)
                 .add(Attributes.ATTACK_KNOCKBACK)
                 .add(Attributes.ATTACK_DAMAGE)
                 .add(Attributes.SWEEPING_DAMAGE_RATIO)
-                // 目前仅用于寻路，女仆最大可寻路 64 格
+                // 目前仅用于寻路，女仆最大可寻路 64 �?
                 .add(Attributes.LUCK)
                 // 女仆攻击速度，这个数字表示每秒可施展的攻击次数，会受武器本身的攻击速度影响
                 .add(Attributes.ATTACK_SPEED)
-                // 用于女仆近战的范围判断
+                // 用于女仆近战的范围判�?
                 .add(Attributes.ENTITY_INTERACTION_RANGE, 2)
-                // 部分本模组新增属性
+                // 部分本模组新增属�?
                 .add(InitAttribute.MAID_USE_ITEM_SPEED)
                 .add(InitAttribute.MAID_CROSSBOW_ATTACK_SPEED)
                 .add(InitAttribute.MAID_GUN_ATTACK_SPEED)
@@ -386,7 +402,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     public static boolean canInsertItem(ItemStack stack) {
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        Identifier key = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (key != null && MaidConfig.MAID_BACKPACK_BLACKLIST.get().contains(key.toString())) {
             return false;
         }
@@ -442,13 +458,13 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (this.level.isClientSide && TASK_DATA_SYNC.equals(key)) {
+        if (this.level().isClientSide() && TASK_DATA_SYNC.equals(key)) {
             this.taskDataMaps.readFromServer(this.getSyncTaskData());
         }
     }
 
     /**
-     * 获取注册的数据
+     * 获取注册的数�?
      */
     @Nullable
     public <T> T getData(TaskDataKey<T> dataKey) {
@@ -488,14 +504,23 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         return (Brain<EntityMaid>) super.getBrain();
     }
 
-    @Override
+    private static Brain.Provider<EntityMaid> BRAIN_PROVIDER = null;
+
+    private static Brain.Provider<EntityMaid> getBrainProvider() {
+        if (BRAIN_PROVIDER == null) {
+            BRAIN_PROVIDER = Brain.provider(
+                    MaidBrain.getMemoryTypes(), MaidBrain.getSensorTypes(), e -> java.util.List.of());
+        }
+        return BRAIN_PROVIDER;
+    }
+
     protected Brain.Provider<EntityMaid> brainProvider() {
-        return Brain.provider(MaidBrain.getMemoryTypes(), MaidBrain.getSensorTypes());
+        return getBrainProvider();
     }
 
     @Override
-    protected Brain<?> makeBrain(Dynamic<?> dynamicIn) {
-        Brain<EntityMaid> brain = this.brainProvider().makeBrain(dynamicIn);
+    protected Brain<?> makeBrain(Brain.Packed packedBrain) {
+        Brain<EntityMaid> brain = getBrainProvider().makeBrain(this, packedBrain);
         MaidBrain.registerBrainGoals(brain, this);
         return brain;
     }
@@ -503,29 +528,29 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     public void refreshBrain(ServerLevel serverWorldIn) {
         Brain<EntityMaid> brain = this.getBrain();
         brain.stopAll(serverWorldIn, this);
-        this.brain = brain.copyWithoutBehaviors();
+        this.brain = BRAIN_PROVIDER.makeBrain(this, brain.pack());
         MaidBrain.registerBrainGoals(this.getBrain(), this);
     }
 
     @Override
-    protected void customServerAiStep() {
+    protected void customServerAiStep(ServerLevel serverLevel) {
         long timeRecord = Util.getNanos();
-        this.level.getProfiler().push("maidBrain");
+        Profiler.get().push("maidBrain");
         if (!guiOpening) {
-            this.getBrain().tick((ServerLevel) this.level, this);
+            this.getBrain().tick(serverLevel, this);
         }
-        this.level.getProfiler().pop();
+        Profiler.get().pop();
         timeRecord = Util.getNanos() - timeRecord;
         if (MAID_AI_TIME_DEBUG.get() && timeRecord > WARNING_TIME_NANOS) {
             double timeMs = timeRecord / 1000000.0;
             BlockPos blockPos = this.blockPosition();
             String taskId = this.getTask().getUid().toString();
-            int searchRange = Math.round(this.getRestrictRadius());
+            int searchRange = this.getHomeRadius();
 
             TouhouLittleMaid.LOGGER.error("Maid's AI taking too long! Time: {} ms, Pos: ({},{},{}), Task ID: {}, Search Range: {}",
                     timeMs, blockPos.getX(), blockPos.getY(), blockPos.getZ(), taskId, searchRange);
         }
-        super.customServerAiStep();
+        super.customServerAiStep(serverLevel);
     }
 
     @Override
@@ -539,24 +564,28 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         }
 
         if (YsmCompat.isInstalled() && this.isYsmModel()) {
-            if (level.isClientSide) {
+            if (level.isClientSide()) {
                 // 触发 ysm 模型的客户端事件
                 NeoForge.EVENT_BUS.post(new YsmMaidClientTickEvent(this));
             }
             // 同步 ysm 轮盘数据
-            if (!level.isClientSide && this.rouletteAnimDirty) {
+            if (!level.isClientSide() && this.rouletteAnimDirty) {
                 this.rouletteAnimDirty = false;
                 SyncYsmMaidDataPackage message = new SyncYsmMaidDataPackage(this.getId(), this.rouletteAnim, this.rouletteAnimPlaying, this.roamingVars);
                 PacketDistributor.sendToPlayersTrackingEntity(this, message);
             }
         }
 
-        // 自 1.4.2 版本起强制开启女仆备份机制
+        // �?1.4.2 版本起强制开启女仆备份机�?
         int saveIntervalTick = ServerConfig.MAID_BACKUP_INTERVAL_SECONDS.get() * 20;
         // 通过哈希计算出一个随机值，这样做可以避免所有实体都在同一 tick 进行保存
         int checkTick = Math.abs(this.getUUID().hashCode()) % saveIntervalTick;
-        if (this.level.getGameTime() % saveIntervalTick == checkTick && this.level instanceof ServerLevel serverLevel) {
-            MaidBackupsManager.save(serverLevel.getServer(), this);
+        if (this.level().getGameTime() % saveIntervalTick == checkTick && this.level instanceof ServerLevel serverLevel) {
+            try {
+                MaidBackupsManager.save(serverLevel.getServer(), this);
+            } catch (NoClassDefFoundError e) {
+                TouhouLittleMaid.LOGGER.error("Failed to load MaidBackupsManager class, maid backup disabled", e);
+            }
         }
     }
 
@@ -584,17 +613,17 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     public void rideTick() {
         super.rideTick();
         Entity vehicle = this.getVehicle();
-        if (vehicle != null && !vehicle.getType().is(TagEntity.MAID_VEHICLE_ROTATE_BLOCKLIST)) {
+        if (vehicle != null && !vehicle.getType().builtInRegistryHolder().is(TagEntity.MAID_VEHICLE_ROTATE_BLOCKLIST)) {
             this.setYHeadRot(vehicle.getYRot());
             this.setYBodyRot(vehicle.getYRot());
         }
     }
 
     /**
-     * 把数据同步到客户端
+     * 把数据同步到客户�?
      */
     private void syncData() {
-        if (!this.level.isClientSide && this.syncTaskDataMaps) {
+        if (!this.level().isClientSide() && this.syncTaskDataMaps) {
             this.setSyncTaskData(this.taskDataMaps.getUpdateTag());
             this.syncTaskDataMaps = false;
         }
@@ -617,40 +646,39 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     @Override
     public void aiStep() {
         super.aiStep();
-        this.updateSwingTime();
         this.navigationManager.tick();
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             this.chatBubbleManager.tick();
             if (this.backpackData != null) {
-                this.level.getProfiler().push("maidBackpackData");
+                Profiler.get().push("maidBackpackData");
                 this.backpackData.serverTick(this);
-                this.level.getProfiler().pop();
+                Profiler.get().pop();
             }
 
-            this.level.getProfiler().push("maidFavorability");
+            Profiler.get().push("maidFavorability");
             this.favorabilityManager.tick();
-            this.level.getProfiler().pop();
+            Profiler.get().pop();
 
-            this.level.getProfiler().push("maidSchedulePos");
+            Profiler.get().push("maidSchedulePos");
             this.schedulePos.tick(this);
-            this.level.getProfiler().pop();
+            Profiler.get().pop();
 
-            this.level.getProfiler().push("maidCooldowns");
+            Profiler.get().push("maidCooldowns");
             this.cooldowns.tick();
             if (this.passiveUseShieldTick > 0) {
                 // 如果没有拿着盾牌，直接取消计时，避免疯狂挥手
                 ItemStack offHandItem = this.getItemInHand(InteractionHand.OFF_HAND);
-                if (offHandItem.canPerformAction(ItemAbilities.SHIELD_BLOCK)) {
+                if (offHandItem.getItem() == Items.SHIELD) {
                     this.passiveUseShieldTick--;
                 } else {
                     this.passiveUseShieldTick = 1;
                 }
-                // 最后 1 tick 取消盾牌
+                // 最�?1 tick 取消盾牌
                 if (this.passiveUseShieldTick == 1 && this.isUsingItem() && this.getUsedItemHand() == InteractionHand.OFF_HAND) {
                     this.stopUsingItem();
                 }
             }
-            this.level.getProfiler().pop();
+            Profiler.get().pop();
         }
     }
 
@@ -663,7 +691,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         if (hand == InteractionHand.MAIN_HAND && isOwnedBy(playerIn)) {
             ItemStack stack = playerIn.getMainHandItem();
             InteractMaidEvent event = new InteractMaidEvent(playerIn, this, stack);
-            // 利用短路原理，逐个触发对应的交互事件
+            // 利用短路原理，逐个触发对应的交互事�?
             if (NeoForge.EVENT_BUS.post(event).isCanceled()
                 || stack.interactLivingEntity(playerIn, this, hand).consumesAction()
                 || openMaidGui(playerIn)) {
@@ -676,21 +704,28 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     private InteractionResult tameMaid(ItemStack stack, Player player) {
+        boolean isNormal = !isTame() && getTamedItem().test(stack);
+        boolean isNtr = getNtrItem().test(stack);
+        if (!isNormal && !isNtr) {
+            return InteractionResult.PASS;
+        }
+        // Predict the interaction only. Ownership and item/count changes belong to the server.
+        if (this.level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
         MaidNumAttachment cap = player.getData(MAID_NUM);
         if (cap.canAdd() || player.isCreative()) {
-            boolean isNormal = !isTame() && getTamedItem().test(stack);
-            boolean isNtr = getNtrItem().test(stack);
             if (isNormal || isNtr) {
                 if (!player.isCreative()) {
                     stack.shrink(1);
                     cap.add();
                 }
                 this.tame(player);
-                // 清掉寻路，清掉敌对记忆
+                // 清掉寻路，清掉敌对记�?
                 this.navigation.stop();
                 this.setTarget(null);
                 this.brain.eraseMemory(MemoryModuleType.ATTACK_TARGET);
-                this.level.broadcastEntityEvent(this, EntityEvent.TAMING_SUCCEEDED);
+                this.level().broadcastEntityEvent(this, EntityEvent.TAMING_SUCCEEDED);
                 this.playSound(InitSounds.MAID_TAMED.get(), 1, 1);
                 if (player instanceof ServerPlayer serverPlayer) {
                     InitTrigger.MAID_EVENT.get().trigger(serverPlayer, TriggerType.TAMED_MAID);
@@ -715,7 +750,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     @Override
     protected void pushEntities() {
         super.pushEntities();
-        // 只有拾物模式开启，驯服状态下才可以捡起物品
+        // 只有拾物模式开启，驯服状态下才可以捡起物�?
         if (this.isPickup() && this.isTame()) {
             AABB pickupBox;
             AttributeInstance attribute = this.getAttribute(InitAttribute.MAID_PICKUP_RANGE);
@@ -725,18 +760,18 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
                 pickupBox = this.getBoundingBox().inflate(0.5);
             }
 
-            List<Entity> entityList = this.level.getEntities(this, pickupBox, this::canPickup);
+            List<Entity> entityList = this.level().getEntities(this, pickupBox, this::canPickup);
             if (!entityList.isEmpty() && this.isAlive()) {
                 for (Entity entityPickup : entityList) {
-                    // 如果是物品
+                    // 如果是物�?
                     if (entityPickup instanceof ItemEntity) {
                         pickupItem((ItemEntity) entityPickup, false);
                     }
-                    // 如果是经验
+                    // 如果是经�?
                     if (entityPickup instanceof ExperienceOrb) {
                         pickupXPOrb((ExperienceOrb) entityPickup);
                     }
-                    // 如果是 P 点
+                    // 如果�?P �?
                     if (entityPickup instanceof EntityPowerPoint) {
                         pickupPowerPoint((EntityPowerPoint) entityPickup);
                     }
@@ -754,14 +789,14 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         if (NeoForge.EVENT_BUS.post(event).isCanceled()) {
             return event.isCanPickup();
         }
-        if (!level.isClientSide && entityItem.isAlive() && !entityItem.hasPickUpDelay()) {
+        if (!level.isClientSide() && entityItem.isAlive() && !entityItem.hasPickUpDelay()) {
             // 获取实体的物品堆
             ItemStack itemstack = entityItem.getItem();
-            // 检查物品是否合法
+            // 检查物品是否合�?
             if (!canInsertItem(itemstack)) {
                 return false;
             }
-            // 获取数量，为后面方面用
+            // 获取数量，为后面方面�?
             int count = itemstack.getCount();
             itemstack = ItemHandlerHelper.insertItemStacked(getAvailableInv(false), itemstack, simulate);
             if (count == itemstack.getCount()) {
@@ -777,7 +812,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
                     // 清除这个实体
                     entityItem.discard();
                 } else {
-                    // 将物品数量同步到客户端
+                    // 将物品数量同步到客户�?
                     entityItem.setItem(itemstack);
                 }
                 NeoForge.EVENT_BUS.post(new MaidPickupEvent.ItemResultPost(this, copy));
@@ -792,7 +827,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         if (NeoForge.EVENT_BUS.post(event).isCanceled()) {
             return;
         }
-        if (!this.level.isClientSide && entityXPOrb.isAlive() && entityXPOrb.tickCount > 2) {
+        if (!this.level().isClientSide() && entityXPOrb.isAlive() && entityXPOrb.tickCount > 2) {
             // 这是向客户端同步数据用的，如果加了这个方法，会有短暂的拾取动画和音效
             this.take(entityXPOrb, 1);
             this.tryPlayMaidPickupSound();
@@ -801,12 +836,12 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             IItemHandler allItems = new CombinedInvWrapper(armorInvWrapper, handsInvWrapper, maidBauble);
             ItemStack itemstack = this.getRandomItemWithMendingEnchantments(allItems);
             if (!itemstack.isEmpty() && itemstack.isDamaged()) {
-                int i = Math.min((int) (entityXPOrb.value * itemstack.getXpRepairRatio()), itemstack.getDamageValue());
-                entityXPOrb.value -= (i / 2);
+                int i = Math.min((int) (entityXPOrb.getValue() * itemstack.getXpRepairRatio()), itemstack.getDamageValue());
+                entityXPOrb.setValue(entityXPOrb.getValue() - (i / 2));
                 itemstack.setDamageValue(itemstack.getDamageValue() - i);
             }
-            if (entityXPOrb.value > 0) {
-                this.setExperience(getExperience() + entityXPOrb.value);
+            if (entityXPOrb.getValue() > 0) {
+                this.setExperience(getExperience() + entityXPOrb.getValue());
             }
             entityXPOrb.discard();
         }
@@ -817,7 +852,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         if (NeoForge.EVENT_BUS.post(event).isCanceled()) {
             return;
         }
-        if (!this.level.isClientSide && powerPoint.isAlive() && powerPoint.throwTime == 0) {
+        if (!this.level().isClientSide() && powerPoint.isAlive() && powerPoint.throwTime == 0) {
             // 这是向客户端同步数据用的，如果加了这个方法，会有短暂的拾取动画和音效
             powerPoint.take(this, 1);
             this.tryPlayMaidPickupSound();
@@ -839,7 +874,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     private ItemStack getRandomItemWithMendingEnchantments(IItemHandler handler) {
-        RegistryAccess access = this.level.registryAccess();
+        RegistryAccess access = this.level().registryAccess();
         List<ItemStack> stacks = Lists.newArrayList();
         for (int i = 0; i < handler.getSlots(); i++) {
             ItemStack stackInSlot = handler.getStackInSlot(i);
@@ -856,8 +891,8 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         if (NeoForge.EVENT_BUS.post(event).isCanceled()) {
             return event.isCanPickup();
         }
-        if (!this.level.isClientSide && arrow.isAlive() && arrow.shakeTime <= 0) {
-            // 先判断箭是否处于可以拾起的状态
+        if (!this.level().isClientSide() && arrow.isAlive() && arrow.shakeTime <= 0) {
+            // 先判断箭是否处于可以拾起的状�?
             if (arrow.pickup != AbstractArrow.Pickup.ALLOWED) {
                 return false;
             }
@@ -909,26 +944,27 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     @Override
-    public boolean doHurtTarget(Entity target) {
+    public boolean doHurtTarget(ServerLevel level, Entity target) {
         MaidHurtTarget.Pre event = new MaidHurtTarget.Pre(this, target);
         if (NeoForge.EVENT_BUS.post(event).isCanceled()) {
             return true;
         }
 
-        // 调用饰品的攻击
+        // 调用饰品的攻�?
         maidBauble.fireEvent((b, s) -> {
             b.onMeleeAttack(this, s, target);
             return false;
         });
 
-        boolean result = super.doHurtTarget(target);
+        boolean result = super.doHurtTarget(level, target);
         if (result) {
             // 尝试使用横扫之刃
             this.doSweepHurt(target);
             // 调用 hurtEnemy 来实现耐久消耗和部分其他功能
             ItemStack mainHandItem = this.getMainHandItem();
             Item item = mainHandItem.getItem();
-            if (target instanceof LivingEntity livingEntity && item.hurtEnemy(mainHandItem, livingEntity, this)) {
+            if (target instanceof LivingEntity livingEntity) {
+                item.hurtEnemy(mainHandItem, livingEntity, this);
                 item.postHurtEnemy(mainHandItem, livingEntity, this);
             }
         }
@@ -936,7 +972,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         MaidHurtTarget.Post postEvent = new MaidHurtTarget.Post(this, target, result);
         NeoForge.EVENT_BUS.post(postEvent);
 
-        // 部分 task 有额外伤害
+        // 部分 task 有额外伤�?
         if (this.getTask() instanceof IAttackTask attackTask && attackTask.hasExtraAttack(this, target)) {
             boolean extraResult = attackTask.doExtraAttack(this, target);
             return result && extraResult;
@@ -952,36 +988,39 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             float baseDamage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             float sweepDamage = 1.0f + sweepingDamageRatio * baseDamage;
             AABB sweepRange = this.getFavorabilityManager().getSweepRange(target, this.getFavorability());
-            List<LivingEntity> hurtEntities = this.level.getEntitiesOfClass(LivingEntity.class, sweepRange);
+            List<LivingEntity> hurtEntities = this.level().getEntitiesOfClass(LivingEntity.class, sweepRange);
             for (LivingEntity entity : hurtEntities) {
                 if (entity != this && entity != target && !this.isAlliedTo(entity) && canAttack(entity) && canAttackType(entity.getType())) {
                     float posX = Mth.sin(this.getYRot() * ((float) Math.PI / 180F));
                     float posY = -Mth.cos(this.getYRot() * ((float) Math.PI / 180F));
-                    entity.knockback(0.4, posX, posY);
+                    entity.knockback(0.4, posX, posY, this.damageSources().mobAttack(this), sweepDamage);
                     entity.hurt(this.damageSources().mobAttack(this), sweepDamage);
                 }
             }
-            this.level.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, this.getSoundSource(), 1, 1);
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, this.getSoundSource(), 1, 1);
             this.spawnSweepAttackParticle();
         }
     }
 
-    @Override
-    public boolean hurt(DamageSource source, float amount) {
+    // TODO 26.2: Entity.hurt(DamageSource, float) is now final and returns void, cannot override.
+    // The MaidAttackEvent and shield logic need to be moved to actuallyHurt or NeoForge event hooks.
+    /*
+    public boolean hurtMaid(DamageSource source, float amount) {
         if (NeoForge.EVENT_BUS.post(new MaidAttackEvent(this, source, amount)).isCanceled()) {
             return false;
         }
         if (source.getEntity() instanceof Player player && this.isAlliedTo(player)) {
             // 主人和同 Team 玩家对自己女仆的伤害数值为 1/5，最大为 2
             amount = Mth.clamp(amount / 5, 0, 2);
-            return super.hurt(source, amount);
+            super.hurt(source, amount);
+            return true;
         }
         // 使用盾牌
         if (source.is(DamageTypeTags.IS_PROJECTILE) && this.canUseShield()) {
             boolean isUsingShield = this.isUsingItem() && this.getUsedItemHand() == InteractionHand.OFF_HAND;
             if (!isUsingShield) {
                 this.startUsingItem(InteractionHand.OFF_HAND);
-                // 使用五秒的盾牌
+                // 使用五秒的盾�?
                 AttributeInstance attribute = this.getAttribute(InitAttribute.MAID_PASSIVE_USE_SHIELD_TICK);
                 if (attribute != null) {
                     this.passiveUseShieldTick = (int) attribute.getValue();
@@ -990,23 +1029,25 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
                 }
             }
         }
-        return super.hurt(source, amount);
+        super.hurt(source, amount);
+        return true;
     }
+    */
 
     /**
-     * 重新复写父类方法，添加上自己的 Event
+     * 重新复写父类方法，添加上自己�?Event
      */
     @Override
     @SuppressWarnings("UnstableApiUsage")
-    protected void actuallyHurt(DamageSource damageSrc, float damageAmount) {
-        if (!this.isInvulnerableTo(damageSrc) && this.damageContainers != null) {
+    protected void actuallyHurt(ServerLevel serverLevel, DamageSource damageSrc, float damageAmount) {
+        if (!this.isInvulnerableTo(serverLevel, damageSrc) && this.damageContainers != null) {
             DamageContainer peek = this.damageContainers.peek();
 
-            // 获取盔甲减伤后的数值
+            // 获取盔甲减伤后的数�?
             float armorAbsorb = this.getDamageAfterArmorAbsorb(damageSrc, peek.getNewDamage());
             peek.setReduction(DamageContainer.Reduction.ARMOR, peek.getNewDamage() - armorAbsorb);
 
-            // 获取抗性提升减伤后的数值
+            // 获取抗性提升减伤后的数�?
             this.getDamageAfterMagicAbsorb(damageSrc, peek.getNewDamage());
 
             // 获取事件减伤效果
@@ -1029,16 +1070,16 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             MutableFloat newDamage = new MutableFloat(peek.getNewDamage());
             boolean baubleCancel = maidBauble.fireEvent((b, s) -> b.onInjured(this, s, damageSrc, newDamage));
             float damageAfterAbsorption = newDamage.getValue();
-            // 如果饰品取消了事件，那么也不触发后续内容了
+            // 如果饰品取消了事件，那么也不触发后续内容�?
             if (baubleCancel || damageAfterAbsorption <= 0) {
                 return;
             }
 
-            // 再来一次事件
+            // 再来一次事�?
             MaidDamageEvent maidDamageEvent = new MaidDamageEvent(this, damageSrc, damageAfterAbsorption);
             damageAfterAbsorption = NeoForge.EVENT_BUS.post(maidDamageEvent).isCanceled() ? 0 : maidDamageEvent.getAmount();
 
-            // 最终运用实际伤害
+            // 最终运用实际伤�?
             if (damageAfterAbsorption != 0) {
                 this.getCombatTracker().recordDamage(damageSrc, damageAfterAbsorption);
                 this.setHealth(this.getHealth() - damageAfterAbsorption);
@@ -1053,7 +1094,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
 
     @Nullable
     @Override
-    public Entity changeDimension(DimensionTransition pTransition) {
+    public Entity teleport(TeleportTransition pTransition) {
         if (this.level instanceof ServerLevel && !this.isRemoved()) {
             final int MAX_RETRY = 16;
             for (int i = 0; i < MAX_RETRY; ++i) {
@@ -1068,8 +1109,8 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     @Override
     public void onAddedToLevel() {
         super.onAddedToLevel();
-        if (this.getOwnerUUID() != null) {
-            MaidWorldData data = MaidWorldData.get(this.level);
+        if (this.getOwnerReference() != null) {
+            MaidWorldData data = MaidWorldData.get(this.level());
             if (data != null) {
                 data.removeInfo(this);
             }
@@ -1079,8 +1120,8 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     @Override
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
-        if (!this.level.isClientSide && this.isAlive() && this.getOwnerUUID() != null) {
-            MaidWorldData data = MaidWorldData.get(this.level);
+        if (!this.level().isClientSide() && this.isAlive() && this.getOwnerReference() != null) {
+            MaidWorldData data = MaidWorldData.get(this.level());
             if (data != null) {
                 data.addInfo(this);
             }
@@ -1096,26 +1137,26 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             this.setTicksFrozen(0);
             this.setSharedFlagOnFire(false);
             this.removeAllEffects();
-            // 最后父类方法
+            // 最后父类方�?
             super.die(cause);
-            // 额外发送女仆所处坐标
+            // 额外发送女仆所处坐�?
             this.sendMaidPos();
         }
     }
 
     private void sendMaidPos() {
-        if (this.dead && !this.level.isClientSide
-            && this.level.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES)
+        if (this.dead && !this.level().isClientSide()
+            && ((ServerLevel) this.level()).getGameRules().get(GameRules.SHOW_DEATH_MESSAGES)
             && this.getOwner() instanceof ServerPlayer serverPlayer) {
             // 支持旅行地图格式
             // [name:"name", x:-136, y:36, z:48, dim:minecraft:the_nether]
             BlockPos blockPos = this.blockPosition();
-            String name = ResourceLocation.parse(this.getModelId()).getPath();
+            String name = Identifier.parse(this.getModelId()).getPath();
             String msg = """
                     [name:"%s", x:%d, y:%d, z:%d, dim:%s]""".formatted(
                     name,
                     blockPos.getX(), blockPos.getY(), blockPos.getZ(),
-                    this.level.dimension().location().toString()
+                    this.level().dimension().identifier().toString()
             );
             OutgoingChatMessage message = OutgoingChatMessage.create(PlayerChatMessage.system(msg));
             serverPlayer.sendChatMessage(message, false, ChatType.bind(ChatType.CHAT, serverPlayer));
@@ -1209,7 +1250,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     public void performRangedAttack(LivingEntity target, float distanceFactor) {
         IMaidTask maidTask = this.getTask();
         if (maidTask instanceof IRangedAttackTask rangedAttackTask) {
-            // 调用饰品的攻击
+            // 调用饰品的攻�?
             maidBauble.fireEvent((b, s) -> {
                 b.onRangedAttack(this, s, rangedAttackTask);
                 return false;
@@ -1218,9 +1259,9 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         }
     }
 
-    @Override
+    // TODO: 26.2 �Ƴ��� canAttackType ������ EntityType.ARMOR_STAND��ʹ�� EntityTypes.ARMOR_STAND ���
     public boolean canAttackType(EntityType<?> typeIn) {
-        return typeIn != EntityType.ARMOR_STAND;
+        return typeIn != EntityTypes.ARMOR_STAND;
     }
 
     @Override
@@ -1232,10 +1273,10 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     /**
-     * 女仆在危险情况（比如附近有苦力怕）下是否应该停止骑乘或待命状态
+     * 女仆在危险情况（比如附近有苦力怕）下是否应该停止骑乘或待命状�?
      */
     public boolean shouldLeaveMountOrSitForDanger() {
-        // 如果女仆和玩家骑乘同一个扫帚
+        // 如果女仆和玩家骑乘同一个扫�?
         Entity vehicle = this.getVehicle();
         if (vehicle != null && vehicle.getControllingPassenger() instanceof Player) {
             return false;
@@ -1248,7 +1289,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
      */
     public void hurtAndBreak(ItemStack stack, int amount) {
         if (this.level instanceof ServerLevel serverLevel) {
-            stack.hurtAndBreak(amount, serverLevel, this, stackIn -> NetworkHandler.sendToNearby(this, new ItemBreakPackage(this.getId(), stackIn.getDefaultInstance())));
+            stack.hurtAndBreak(amount, serverLevel, this, stackIn -> NetworkHandler.sendToNearby(this, new ItemBreakPackage(this.getId(), stackIn)));
         }
     }
 
@@ -1260,8 +1301,8 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     private void spawnPortalParticle() {
-        if (this.level.isClientSide && this.getIsInvulnerable() && MiscConfig.INVULNERABLE_PARTICLE_EFFECT.get() && this.getOwner() != null) {
-            this.level.addParticle(ParticleTypes.PORTAL,
+        if (this.level().isClientSide() && this.getIsInvulnerable() && MiscConfig.INVULNERABLE_PARTICLE_EFFECT.get() && this.getOwner() != null) {
+            this.level().addParticle(ParticleTypes.PORTAL,
                     this.getX() + (this.random.nextDouble() - 0.5D) * (double) this.getBbWidth(),
                     this.getY() + this.random.nextDouble() * (double) this.getBbHeight() - 0.25D,
                     this.getZ() + (this.random.nextDouble() - 0.5D) * (double) this.getBbWidth(),
@@ -1271,13 +1312,13 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     public void spawnRestoreHealthParticle(int particleCount) {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             for (int i = 0; i < particleCount; ++i) {
                 double xRandom = this.random.nextGaussian() * 0.02D;
                 double yRandom = this.random.nextGaussian() * 0.02D;
                 double zRandom = this.random.nextGaussian() * 0.02D;
 
-                this.level.addParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0.9f, 0.1f, 0.1f),
+                this.level().addParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0.9f, 0.1f, 0.1f),
                         this.getX() + (double) (this.random.nextFloat() * this.getBbWidth() * 2.0F) - (double) this.getBbWidth() - xRandom * 10.0D,
                         this.getY() + (double) (this.random.nextFloat() * this.getBbHeight()) - yRandom * 10.0D,
                         this.getZ() + (double) (this.random.nextFloat() * this.getBbWidth() * 2.0F) - (double) this.getBbWidth() - zRandom * 10.0D,
@@ -1287,7 +1328,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     public void spawnExplosionParticle() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             for (int i = 0; i < 20; ++i) {
                 float mx = (random.nextFloat() - 0.5F) * 0.02F;
                 float my = (random.nextFloat() - 0.5F) * 0.02F;
@@ -1302,7 +1343,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     public void spawnBubbleParticle() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             for (int i = 0; i < 8; ++i) {
                 double offsetX = 2 * random.nextDouble() - 1;
                 double offsetY = random.nextDouble() / 2;
@@ -1314,7 +1355,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     public void spawnHeartParticle() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             for (int i = 0; i < 8; ++i) {
                 double offsetX = this.random.nextGaussian() * 0.02;
                 double offsetY = this.random.nextGaussian() * 0.02;
@@ -1324,14 +1365,14 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void spawnRankUpParticle() {
-        if (this.level.isClientSide) {
+        if (this.level().isClientSide()) {
             Minecraft minecraft = Minecraft.getInstance();
             minecraft.particleEngine.createTrackingEmitter(this, ParticleTypes.TOTEM_OF_UNDYING, 30);
-            this.level.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.BELL_BLOCK, this.getSoundSource(), 1.0F, 1.0F, false);
-            minecraft.gui.setTitle(Component.translatable("message.touhou_little_maid.gomoku.rank_up.title"));
-            minecraft.gui.setSubtitle(Component.translatable("message.touhou_little_maid.gomoku.rank_up.subtitle"));
+            this.level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.BELL_BLOCK, this.getSoundSource(), 1.0F, 1.0F, false);
+            // TODO: 26.2 �� Gui.setTitle/setSubtitle �������Ƴ���ʹ�� ToastService ��������ʽ���
+            // minecraft.gui.setTitle(Component.translatable("message.touhou_little_maid.gomoku.rank_up.title"));
+            // minecraft.gui.setSubtitle(Component.translatable("message.touhou_little_maid.gomoku.rank_up.subtitle"));
         }
     }
 
@@ -1346,14 +1387,17 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        CompoundTag compound = new CompoundTag();
+        var owner = this.getOwnerReference();
+        MaidOwnerData.storeBackup(compound, owner == null ? null : owner.getUUID());
         compound.putString(MODEL_ID_TAG_NAME, getModelId());
 
         compound.putBoolean(IS_YSM_MODEL_TAG, isYsmModel());
         compound.putString(YSM_MODEL_ID_TAG, getYsmModelId());
         compound.putString(YSM_MODEL_TEXTURE_TAG, getYsmModelTexture());
-        compound.putString(YSM_MODEL_NAME_TAG, Component.Serializer.toJson(getYsmModelName(), this.registryAccess()));
+        compound.putString(YSM_MODEL_NAME_TAG, ComponentSerializerHelper.toJson(getYsmModelName(), this.registryAccess()));
         compound.putString(YSM_ROULETTE_ANIM_TAG, rouletteAnim);
         compound.putInt(YSM_ROAMING_UPDATE_FLAG_TAG, roamingVarsUpdateFlag);
 
@@ -1363,10 +1407,13 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
 
         compound.putString(SOUND_PACK_ID_TAG, getSoundPackId());
         compound.putString(TASK_TAG, getTask().getUid().toString());
-        compound.put(MAID_INVENTORY_TAG, maidInv.serializeNBT(this.registryAccess()));
-        compound.put(MAID_BAUBLE_INVENTORY_TAG, maidBauble.serializeNBT(this.registryAccess()));
-        compound.put(MAID_HIDE_INVENTORY_TAG, hideInv.serializeNBT(this.registryAccess()));
-        compound.put(MAID_TASK_INVENTORY_TAG, taskInv.serializeNBT(this.registryAccess()));
+        compound.put(MAID_INVENTORY_TAG, serializeItemStackHandler(maidInv));
+        compound.put(MAID_BAUBLE_INVENTORY_TAG, serializeItemStackHandler(maidBauble));
+        compound.put(MAID_HIDE_INVENTORY_TAG, serializeItemStackHandler(hideInv));
+        if (this.temporaryUseHand != null) {
+            compound.putString(TEMPORARY_USE_HAND_TAG, this.temporaryUseHand.name());
+        }
+        compound.put(MAID_TASK_INVENTORY_TAG, serializeItemStackHandler(taskInv));
         compound.putBoolean(STRUCK_BY_LIGHTNING_TAG, isStruckByLightning());
         compound.putBoolean(INVULNERABLE_TAG, getIsInvulnerable());
         compound.putInt(HUNGER_TAG, getHunger());
@@ -1389,53 +1436,59 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         this.taskDataMaps.writeSaveData(compound);
         this.killRecordManager.addAdditionalSaveData(compound);
         this.aiChatManager.writeToTag(compound);
+        output.store(compound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput input) {
+        var previous = this.getOwnerReference();
+        UUID previousId = previous == null ? null : previous.getUUID();
+        CompoundTag saved = MaidOwnerData.prepareForLoad(input);
+        super.readAdditionalSaveData(TagValueInput.create(ProblemReporter.DISCARDING, this.registryAccess(), saved));
+        logOwnerChange(previousId);
+        CompoundTag compound = MaidDataStorage.read(saved);
         this.taskDataMaps.readSaveData(compound);
         this.setSyncTaskData(this.taskDataMaps.getUpdateTag());
-        if (compound.contains(MODEL_ID_TAG_NAME, Tag.TAG_STRING)) {
-            setModelId(compound.getString(MODEL_ID_TAG_NAME));
+        if (compound.contains(MODEL_ID_TAG_NAME)) {
+            setModelId(compound.getStringOr(MODEL_ID_TAG_NAME, ""));
         }
-        if (compound.contains(IS_YSM_MODEL_TAG, Tag.TAG_BYTE)) {
-            setIsYsmModel(compound.getBoolean(IS_YSM_MODEL_TAG));
+        if (compound.contains(IS_YSM_MODEL_TAG)) {
+            setIsYsmModel(compound.getBooleanOr(IS_YSM_MODEL_TAG, false));
         }
-        if (compound.contains(YSM_MODEL_ID_TAG, Tag.TAG_STRING)) {
-            setYsmModelId(compound.getString(YSM_MODEL_ID_TAG));
+        if (compound.contains(YSM_MODEL_ID_TAG)) {
+            setYsmModelId(compound.getStringOr(YSM_MODEL_ID_TAG, ""));
         }
-        if (compound.contains(YSM_MODEL_TEXTURE_TAG, Tag.TAG_STRING)) {
-            setYsmModelTexture(compound.getString(YSM_MODEL_TEXTURE_TAG));
+        if (compound.contains(YSM_MODEL_TEXTURE_TAG)) {
+            setYsmModelTexture(compound.getStringOr(YSM_MODEL_TEXTURE_TAG, ""));
         }
-        if (compound.contains(YSM_MODEL_NAME_TAG, Tag.TAG_STRING)) {
-            MutableComponent component = Component.Serializer.fromJson(compound.getString(YSM_MODEL_NAME_TAG), this.registryAccess());
+        if (compound.contains(YSM_MODEL_NAME_TAG)) {
+            MutableComponent component = ComponentSerializerHelper.fromJson(compound.getStringOr(YSM_MODEL_NAME_TAG, ""), this.registryAccess());
             setYsmModelName(Objects.requireNonNullElse(component, Component.empty()));
         }
-        if (compound.contains(YSM_ROULETTE_ANIM_TAG, Tag.TAG_STRING)) {
-            rouletteAnim = compound.getString(YSM_ROULETTE_ANIM_TAG);
+        if (compound.contains(YSM_ROULETTE_ANIM_TAG)) {
+            rouletteAnim = compound.getStringOr(YSM_ROULETTE_ANIM_TAG, "");
         }
-        if (compound.contains(YSM_ROAMING_UPDATE_FLAG_TAG, Tag.TAG_INT)) {
-            roamingVarsUpdateFlag = compound.getInt(YSM_ROAMING_UPDATE_FLAG_TAG);
+        if (compound.contains(YSM_ROAMING_UPDATE_FLAG_TAG)) {
+            roamingVarsUpdateFlag = compound.getIntOr(YSM_ROAMING_UPDATE_FLAG_TAG, 0);
         }
-        if (compound.contains(YSM_ROAMING_VARS_TAG, Tag.TAG_COMPOUND)) {
-            CompoundTag roamingVarsTag = compound.getCompound(YSM_ROAMING_VARS_TAG);
-            roamingVarsTag.getAllKeys().forEach(key -> roamingVars.put(key, roamingVarsTag.getFloat(key)));
+        if (compound.contains(YSM_ROAMING_VARS_TAG)) {
+            CompoundTag roamingVarsTag = compound.getCompoundOrEmpty(YSM_ROAMING_VARS_TAG);
+            roamingVarsTag.keySet().forEach(key -> roamingVars.put(key, roamingVarsTag.getFloatOr(key, 0)));
         }
-        if (compound.contains(SOUND_PACK_ID_TAG, Tag.TAG_STRING)) {
-            setSoundPackId(compound.getString(SOUND_PACK_ID_TAG));
+        if (compound.contains(SOUND_PACK_ID_TAG)) {
+            setSoundPackId(compound.getStringOr(SOUND_PACK_ID_TAG, ""));
         }
-        if (compound.contains(SCHEDULE_MODE_TAG, Tag.TAG_STRING)) {
-            setSchedule(MaidSchedule.valueOf(compound.getString(SCHEDULE_MODE_TAG)));
+        if (compound.contains(SCHEDULE_MODE_TAG)) {
+            setSchedule(MaidSchedule.valueOf(compound.getStringOr(SCHEDULE_MODE_TAG, "")));
         }
-        if (compound.contains(TASK_TAG, Tag.TAG_STRING)) {
-            ResourceLocation uid = ResourceLocation.parse(compound.getString(TASK_TAG));
+        if (compound.contains(TASK_TAG)) {
+            Identifier uid = Identifier.parse(compound.getStringOr(TASK_TAG, ""));
             IMaidTask task = TaskManager.findTask(uid).orElse(TaskManager.getIdleTask());
             setTask(task);
         }
-        if (compound.contains(BACKPACK_LEVEL_TAG, Tag.TAG_INT)) {
+        if (compound.contains(BACKPACK_LEVEL_TAG)) {
             // 存档迁移
-            int backpackLevel = compound.getInt(BACKPACK_LEVEL_TAG);
+            int backpackLevel = compound.getIntOr(BACKPACK_LEVEL_TAG, 0);
             if (backpackLevel == 1) {
                 BackpackManager.findBackpack(SmallBackpack.ID).ifPresent(this::setMaidBackpackType);
             }
@@ -1447,55 +1500,55 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             }
             compound.remove(BACKPACK_LEVEL_TAG);
         }
-        if (compound.contains(MAID_INVENTORY_TAG, Tag.TAG_COMPOUND)) {
-            maidInv.deserializeNBT(this.registryAccess(), compound.getCompound(MAID_INVENTORY_TAG));
+        if (compound.contains(MAID_INVENTORY_TAG)) {
+            deserializeItemStackHandler(maidInv, compound.getCompoundOrEmpty(MAID_INVENTORY_TAG));
         }
-        if (compound.contains(MAID_BAUBLE_INVENTORY_TAG, Tag.TAG_COMPOUND)) {
-            CompoundTag baubleTag = compound.getCompound(MAID_BAUBLE_INVENTORY_TAG);
-            if (baubleTag.contains("Size", Tag.TAG_INT)) {
+        if (compound.contains(MAID_BAUBLE_INVENTORY_TAG)) {
+            CompoundTag baubleTag = compound.getCompoundOrEmpty(MAID_BAUBLE_INVENTORY_TAG);
+            if (baubleTag.contains("Size")) {
                 // 1.4.2 版本起，饰品栏拓展了数量，需要在这里进行修正
-                int oldSize = baubleTag.getInt("Size");
+                int oldSize = baubleTag.getIntOr("Size", 0);
                 if (oldSize < BAUBLE_INV_SIZE) {
                     baubleTag.putInt("Size", BAUBLE_INV_SIZE);
                 }
             }
-            maidBauble.deserializeNBT(this.registryAccess(), baubleTag);
+            deserializeItemStackHandler(maidBauble, baubleTag);
         }
-        if (compound.contains(MAID_HIDE_INVENTORY_TAG, Tag.TAG_COMPOUND)) {
-            hideInv.deserializeNBT(this.registryAccess(), compound.getCompound(MAID_HIDE_INVENTORY_TAG));
+        if (compound.contains(MAID_HIDE_INVENTORY_TAG)) {
+            deserializeItemStackHandler(hideInv, compound.getCompoundOrEmpty(MAID_HIDE_INVENTORY_TAG));
         }
-        if (compound.contains(MAID_TASK_INVENTORY_TAG, Tag.TAG_COMPOUND)) {
-            taskInv.deserializeNBT(this.registryAccess(), compound.getCompound(MAID_TASK_INVENTORY_TAG));
+        if (compound.contains(MAID_TASK_INVENTORY_TAG)) {
+            deserializeItemStackHandler(taskInv, compound.getCompoundOrEmpty(MAID_TASK_INVENTORY_TAG));
         }
-        if (compound.contains(STRUCK_BY_LIGHTNING_TAG, Tag.TAG_BYTE)) {
-            setStruckByLightning(compound.getBoolean(STRUCK_BY_LIGHTNING_TAG));
+        if (compound.contains(STRUCK_BY_LIGHTNING_TAG)) {
+            setStruckByLightning(compound.getBooleanOr(STRUCK_BY_LIGHTNING_TAG, false));
         }
-        if (compound.contains(INVULNERABLE_TAG, Tag.TAG_BYTE)) {
-            setEntityInvulnerable(compound.getBoolean(INVULNERABLE_TAG));
+        if (compound.contains(INVULNERABLE_TAG)) {
+            setEntityInvulnerable(compound.getBooleanOr(INVULNERABLE_TAG, false));
         }
-        if (compound.contains(HUNGER_TAG, Tag.TAG_INT)) {
-            setHunger(compound.getInt(HUNGER_TAG));
+        if (compound.contains(HUNGER_TAG)) {
+            setHunger(compound.getIntOr(HUNGER_TAG, 0));
         }
-        if (compound.contains(FAVORABILITY_TAG, Tag.TAG_INT)) {
-            setFavorability(compound.getInt(FAVORABILITY_TAG));
+        if (compound.contains(FAVORABILITY_TAG)) {
+            setFavorability(compound.getIntOr(FAVORABILITY_TAG, 0));
         }
-        if (compound.contains(EXPERIENCE_TAG, Tag.TAG_INT)) {
-            setExperience(compound.getInt(EXPERIENCE_TAG));
+        if (compound.contains(EXPERIENCE_TAG)) {
+            setExperience(compound.getIntOr(EXPERIENCE_TAG, 0));
         }
-        if (compound.contains(STRUCTURE_SPAWN_TAG, Tag.TAG_BYTE)) {
-            this.structureSpawn = compound.getBoolean(STRUCTURE_SPAWN_TAG);
+        if (compound.contains(STRUCTURE_SPAWN_TAG)) {
+            this.structureSpawn = compound.getBooleanOr(STRUCTURE_SPAWN_TAG, false);
         }
-        if (compound.contains(RESTRICT_CENTER_TAG, Tag.TAG_COMPOUND)) {
+        if (compound.contains(RESTRICT_CENTER_TAG)) {
             // 存档迁移
-            NbtUtils.readBlockPos(compound, RESTRICT_CENTER_TAG).ifPresent(blockPos -> this.schedulePos.setHomeModeEnable(this, blockPos));
+            BlockPos.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, compound.get(RESTRICT_CENTER_TAG)).result().ifPresent(blockPos -> this.schedulePos.setHomeModeEnable(this, blockPos));
             compound.remove(RESTRICT_CENTER_TAG);
         }
-        if (compound.contains(MAID_BACKPACK_TYPE, Tag.TAG_STRING)) {
-            ResourceLocation id = ResourceLocation.parse(compound.getString(MAID_BACKPACK_TYPE));
+        if (compound.contains(MAID_BACKPACK_TYPE)) {
+            Identifier id = Identifier.parse(compound.getStringOr(MAID_BACKPACK_TYPE, ""));
             IMaidBackpack backpack = BackpackManager.findBackpack(id).orElse(BackpackManager.getEmptyBackpack());
             setMaidBackpackType(backpack);
-            if (this.backpackData != null && compound.contains(BACKPACK_DATA_TAG, Tag.TAG_COMPOUND)) {
-                this.backpackData.load(compound.getCompound(BACKPACK_DATA_TAG), this);
+            if (this.backpackData != null && compound.contains(BACKPACK_DATA_TAG)) {
+                this.backpackData.load(compound.getCompoundOrEmpty(BACKPACK_DATA_TAG), this);
             }
         }
         this.configManager.readAdditionalSaveData(compound);
@@ -1505,6 +1558,18 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         this.setBackpackShowItem(maidInv.getStackInSlot(MaidBackpackHandler.BACKPACK_ITEM_SLOT));
         this.killRecordManager.readAdditionalSaveData(compound);
         this.aiChatManager.readFromTag(compound);
+        // Active item use is not saved by vanilla. Recover an interrupted meal after loading a soul slab/world.
+        this.temporaryUseHand = null;
+        if (compound.contains(TEMPORARY_USE_HAND_TAG)) {
+            this.temporaryUseHand = "MAIN_HAND".equals(compound.getStringOr(TEMPORARY_USE_HAND_TAG, ""))
+                    ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        } else if (!this.hideInv.getStackInSlot(0).isEmpty()) {
+            // Older saves always restored the hidden item to the offhand.
+            this.temporaryUseHand = InteractionHand.OFF_HAND;
+        }
+        if (!this.level().isClientSide()) {
+            this.backCurrentHandItemStack();
+        }
     }
 
     public boolean openMaidGui(Player player) {
@@ -1521,6 +1586,17 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         return true;
     }
 
+    private CompoundTag serializeItemStackHandler(ItemStackHandler handler) {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, this.registryAccess());
+        handler.serialize(output);
+        return output.buildResult();
+    }
+
+    private void deserializeItemStackHandler(ItemStackHandler handler, CompoundTag tag) {
+        ValueInput input = TagValueInput.create(ProblemReporter.DISCARDING, this.registryAccess(), tag);
+        handler.deserialize(input);
+    }
+
     private MenuProvider getGuiProvider(int tabIndex) {
         return switch (tabIndex) {
             case TabIndex.TASK_CONFIG -> task.getTaskConfigGuiProvider(this);
@@ -1532,21 +1608,21 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     @Override
-    protected void dropEquipment() {
-        if (this.getOwnerUUID() != null && !level.isClientSide /* && !PetBedDrop.hasPetBedPos(this) */) {
+    protected void dropEquipment(ServerLevel serverLevel) {
+        if (this.getOwnerReference() != null && !level.isClientSide() /* && !PetBedDrop.hasPetBedPos(this) */) {
             // 掉出世界的判断
             Vec3 position = Vec3.atBottomCenterOf(blockPosition());
             // 防止卡在基岩里？
-            if (this.getY() < this.level.getMinBuildHeight() + 5) {
-                position = new Vec3(position.x, this.level.getMinBuildHeight() + 5, position.z);
+            if (this.getY() < this.level().getMinY() + 5) {
+                position = new Vec3(position.x, this.level().getMinY() + 5, position.z);
             }
-            if (this.getY() > this.level.getMaxBuildHeight()) {
-                position = new Vec3(position.x, this.level.getMaxBuildHeight(), position.z);
+            if (this.getY() > this.level().getMaxY() + 1) {
+                position = new Vec3(position.x, this.level().getMaxY() + 1, position.z);
             }
-            EntityTombstone tombstone = new EntityTombstone(level, this.getOwnerUUID(), position);
+            EntityTombstone tombstone = new EntityTombstone(level, this.getOwnerReference().getUUID(), position);
             tombstone.setMaidName(this.getDisplayName());
 
-            // 女仆物品栏
+            // 女仆物品�?
             CombinedInvWrapper invWrapper = new CombinedInvWrapper(armorInvWrapper, handsInvWrapper, maidInv, maidBauble, hideInv, taskInv);
             // 需要考虑消失诅咒附魔
             destroyVanishingCursedItems(invWrapper);
@@ -1575,14 +1651,14 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
                 maidWorldData.addTombstones(this, tombstone);
             }
 
-            // 记录墓碑已经生成，避免重复生成
+            // 记录墓碑已经生成，避免重复生�?
             alreadyDropped = true;
             level.addFreshEntity(tombstone);
         }
     }
 
     private void destroyVanishingCursedItems(CombinedInvWrapper invWrapper) {
-        if (this.level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+        if (((ServerLevel) this.level()).getGameRules().get(GameRules.KEEP_INVENTORY)) {
             return;
         }
         for (int i = 0; i < invWrapper.getSlots(); ++i) {
@@ -1598,62 +1674,78 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         // TODO: 尝试修复可能存在的目标生成丢失问题，可能会有问题
         if (reason == RemovalReason.KILLED && !alreadyDropped) {
             // 女仆被指令杀后也正常生成墓碑
-            this.dropEquipment();
+            this.dropEquipment((ServerLevel) this.level());
         }
         super.remove(reason);
     }
 
     @Override
-    protected void completeUsingItem() {
+    public void stopUsingItem() {
+        super.stopUsingItem();
         this.getSwimManager().resetEatBreatheItem();
-        super.completeUsingItem();
-        this.backCurrentHandItemStack();
+        if (!this.level().isClientSide()) {
+            this.backCurrentHandItemStack();
+        }
+    }
+
+    @Override
+    public void handleExtraItemsCreatedOnUse(ItemStack extraCreatedRemainder) {
+        if (!this.level().isClientSide()) {
+            this.storeItemAfterUse(extraCreatedRemainder);
+        }
     }
 
     /**
-     * 当需要临时调换手中物品和背包内物品时，可调用此方法
-     * 当置换后的物品使用完后会自动将之前的手中物品再次返回到手上
+     * 当需要临时调换手中物品和背包内物品时，可调用此方�?
+     * 当置换后的物品使用完后会自动将之前的手中物品再次返回到手�?
      *
      * @param itemStack 当前手上的物品（必须是能使用--需要持续使用的物品）
      */
     public void memoryHandItemStack(ItemStack itemStack) {
+        this.memoryHandItemStack(itemStack, InteractionHand.OFF_HAND);
+    }
+
+    public void memoryHandItemStack(ItemStack itemStack, InteractionHand hand) {
         // 先检查内部存储是否已经有物品了，有就掉落
         ItemStack hideItemStack = this.getHideInv().getStackInSlot(0);
         if (!hideItemStack.isEmpty()) {
             ItemStack extractItem = this.getHideInv().extractItem(0, hideItemStack.getCount(), false);
             if (!extractItem.isEmpty()) {
                 ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY() + 0.5, this.getZ(), extractItem);
-                this.level.addFreshEntity(itemEntity);
+                this.level().addFreshEntity(itemEntity);
             }
         }
-        // 然后存入我们的物品
+        // 然后存入我们的物�?
         ItemHandlerHelper.insertItemStacked(this.getHideInv(), itemStack, false);
+        this.temporaryUseHand = hand;
     }
 
     /**
      * 将之前临时存在背包里的物品再次放在对应的手上
      */
     private void backCurrentHandItemStack() {
-        // 先看看副手是否为空？
-        ItemStack offhandItem = this.getItemInHand(InteractionHand.OFF_HAND);
-        if (!offhandItem.isEmpty()) {
-            ItemStack stack = ItemHandlerHelper.insertItemStacked(this.getAvailableBackpackInv(), offhandItem.copy(), false);
-            if (!stack.isEmpty()) {
-                ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY() + 0.5, this.getZ(), stack);
-                this.level.addFreshEntity(itemEntity);
-            }
+        InteractionHand hand = this.temporaryUseHand;
+        if (hand == null) {
+            return;
         }
-        // 副手此时为空，那么插入我们的物品
+        this.temporaryUseHand = null;
+        this.storeItemAfterUse(this.getItemInHand(hand));
         ItemStack output = this.getHideInv().extractItem(0, this.getHideInv().getStackInSlot(0).getCount(), false);
-        this.setItemInHand(InteractionHand.OFF_HAND, output);
+        this.setItemInHand(hand, output);
     }
 
-    @Override
-    public ItemStack eat(Level level, ItemStack food, FoodProperties pFoodProperties) {
+    private void storeItemAfterUse(ItemStack itemStack) {
+        ItemStack remainder = ItemHandlerHelper.insertItemStacked(this.getAvailableBackpackInv(), itemStack.copy(), false);
+        if (!remainder.isEmpty()) {
+            this.level().addFreshEntity(new ItemEntity(this.level(), this.getX(), this.getY() + 0.5, this.getZ(), remainder));
+        }
+    }
+
+    public ItemStack eat(Level level, ItemStack food) {
         ItemStack copy = food.copy();
-        ItemStack foodAfterEat = super.eat(level, food, pFoodProperties);
-        Optional<ItemStack> converts = pFoodProperties.usingConvertsTo();
-        NeoForge.EVENT_BUS.post(new MaidAfterEatEvent(this, foodAfterEat.isEmpty() && converts.isPresent() ? copy : foodAfterEat));
+        ItemStack foodAfterEat = food.copy();
+        foodAfterEat.shrink(1);
+        NeoForge.EVENT_BUS.post(new MaidAfterEatEvent(this, foodAfterEat.isEmpty() ? copy : foodAfterEat));
         return foodAfterEat;
     }
 
@@ -1663,7 +1755,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     @Override
-    public int getBaseExperienceReward() {
+    public int getBaseExperienceReward(ServerLevel level) {
         return this.getExperience();
     }
 
@@ -1683,19 +1775,19 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             }
             return name;
         }
-        // 然后才是默认模型名
+        // 然后才是默认模型�?
         Optional<MaidModelInfo> info = ServerCustomPackLoader.SERVER_MAID_MODELS.getInfo(getModelId());
         return info.map(maidModelInfo -> ParseI18n.parse(maidModelInfo.getName())).orElseGet(() -> Component.literal(getType().getDescriptionId()));
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @Nullable SpawnGroupData spawnDataIn) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @Nullable SpawnGroupData spawnDataIn) {
         // 为结构生成的女仆添加特殊标签
-        if (reason == MobSpawnType.STRUCTURE) {
+        if (reason == EntitySpawnReason.STRUCTURE) {
             this.structureSpawn = true;
         }
         int modelSize = ServerCustomPackLoader.SERVER_MAID_MODELS.getModelSize();
-        // 这里居然可能为 0
+        // 这里居然可能�?0
         if (modelSize > 0) {
             int skipRandom = random.nextInt(modelSize);
             Optional<String> modelId = ServerCustomPackLoader.SERVER_MAID_MODELS.getModelIdSet().stream().skip(skipRandom).findFirst();
@@ -1710,7 +1802,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     @Override
     public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
         super.setItemSlot(slot, stack);
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             NeoForge.EVENT_BUS.post(new MaidEquipEvent(this, slot, stack));
         }
     }
@@ -1727,9 +1819,9 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             InitTrigger.MAID_EVENT.get().trigger(serverPlayer, TriggerType.ANY_EQUIPMENT);
         }
 
-        // 如果是下界合金
+        // 如果是下界合�?
         if (isNetheriteArmor(newItem)) {
-            // 检查全身装备
+            // 检查全身装�?
             for (EquipmentSlot slotIn : EquipmentSlot.values()) {
                 if (!slotIn.isArmor() || slotIn == slot || slotIn == EquipmentSlot.BODY) {
                     continue;
@@ -1747,16 +1839,15 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     private boolean isNetheriteArmor(ItemStack stack) {
-        if (stack.getItem() instanceof ArmorItem armorItem) {
-            return armorItem.getMaterial() == ArmorMaterials.NETHERITE;
-        }
-        return false;
+        Item item = stack.getItem();
+        return item == Items.NETHERITE_HELMET || item == Items.NETHERITE_CHESTPLATE
+                || item == Items.NETHERITE_LEGGINGS || item == Items.NETHERITE_BOOTS;
     }
 
     @Override
     public void playSound(SoundEvent soundEvent, float volume, float pitch) {
-        if (soundEvent.getLocation().getPath().startsWith("maid") && !level.isClientSide) {
-            NetworkHandler.sendToNearby(this, new PlayMaidSoundPackage(soundEvent.getLocation(), this.getSoundPackId(), this.getId()), 16);
+        if (soundEvent.location().getPath().startsWith("maid") && !level.isClientSide()) {
+            NetworkHandler.sendToNearby(this, new PlayMaidSoundPackage(soundEvent.location(), this.getSoundPackId(), this.getId()), 16);
         } else {
             super.playSound(soundEvent, volume, pitch);
         }
@@ -1809,10 +1900,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         return this.getDimensions(pPose).height() * (isMaidInSittingPose() ? 0.65F : 0.85F);
     }
 
-    @Override
-    public boolean isBaby() {
-        return false;
-    }
+
 
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverWorld, AgeableMob ageableEntity) {
@@ -1840,7 +1928,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
      * 如果返回 true，则表示当前是远程攻击，不是近战攻击
      */
     @Override
-    public boolean canFireProjectileWeapon(ProjectileWeaponItem shootableItem) {
+    public boolean canUseNonMeleeWeapon(ItemStack item) {
         return getTask() instanceof IRangedAttackTask;
     }
 
@@ -1867,24 +1955,21 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     /**
-     * 实体搜索范围的水平范围值
+     * 实体搜索范围的水平范围�?
      */
     public float searchRadius() {
         return this.getTask().searchRadius(this);
     }
 
-    @Override
-    @OnlyIn(Dist.CLIENT)
     public AABB getBoundingBoxForCulling() {
-        BedrockModel<Mob> model = CustomPackLoader.MAID_MODELS.getModel(getModelId()).orElse(null);
+        BedrockModel<LivingEntityRenderState> model = CustomPackLoader.MAID_MODELS.getModel(getModelId()).orElse(null);
         if (model == null) {
-            return super.getBoundingBoxForCulling();
+            return this.getBoundingBox();
         }
         return model.getRenderBoundingBox().move(position());
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public Vec3 getLeashOffset() {
         String modelId = this.getModelId();
         Vec3 pose = getLegacyLeashOffset(modelId);
@@ -1895,12 +1980,11 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     @Nullable
-    @OnlyIn(Dist.CLIENT)
     private Vec3 getLegacyLeashOffset(String modelId) {
-        Optional<BedrockModel<Mob>> modelOptional = CustomPackLoader.MAID_MODELS.getModel(modelId);
+        Optional<BedrockModel<LivingEntityRenderState>> modelOptional = CustomPackLoader.MAID_MODELS.getModel(modelId);
         Optional<MaidModelInfo> infoOptional = CustomPackLoader.MAID_MODELS.getInfo(modelId);
         if (modelOptional.isPresent() && infoOptional.isPresent()) {
-            BedrockModel<Mob> model = modelOptional.get();
+            BedrockModel<LivingEntityRenderState> model = modelOptional.get();
             float renderEntityScale = infoOptional.get().getRenderEntityScale();
 
             BedrockPart arm = null;
@@ -1933,20 +2017,24 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         return null;
     }
 
+    public void swing(InteractionHand hand) {
+        swing(hand, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+    }
+
     @Override
-    public void swing(InteractionHand pHand) {
-        SlashBladeCompat.swingSlashBlade(this, getItemInHand(pHand));
-        super.swing(pHand);
+    public boolean swing(InteractionHand hand, net.minecraft.world.item.component.SwingAnimation animation, boolean sendToSwingingEntity) {
+        SlashBladeCompat.swingSlashBlade(this, getItemInHand(hand));
+        return super.swing(hand, animation, sendToSwingingEntity);
     }
 
     @Override
     protected void updateUsingItem(ItemStack usingItem) {
         // 处理问题 https://github.com/TartaricAcid/TouhouLittleMaid/issues/1003
-        // 检测女仆是否处于异常的进食状态：正在使用物品但手中物品不是可正常使用状态下的物品
+        // 检测女仆是否处于异常的进食状态：正在使用物品但手中物品不是可正常使用状态下的物�?
         if (this.isUsingItem()) {
             ItemStack currentItem = this.getUseItem();
             // 如果正在使用物品但该物品无法继续使用（例如食物已被移除），则强制停止使用
-            if (currentItem.isEmpty() || currentItem.getUseDuration(this) <= 0) {
+            if (currentItem.isEmpty() || (currentItem.getUseDuration(this) <= 0 && !currentItem.has(DataComponents.CONSUMABLE))) {
                 this.stopUsingItem();
                 return;
             }
@@ -1956,8 +2044,8 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             AttributeInstance attribute = this.getAttribute(InitAttribute.MAID_USE_ITEM_SPEED);
             if (attribute != null) {
                 // MAID_USE_ITEM_SPEED 默认是 1
-                // 故这里减去属性值再加 1，保证属性值为 1 时行为和原版一致
-                this.useItemRemaining = this.useItemRemaining - (int) attribute.getValue() + 1;
+                // 故这里减去属性值再�?1，保证属性值为 1 时行为和原版一�?
+                this.useItemRemaining = MaidItemUseTime.beforeVanillaTick(this.useItemRemaining, attribute.getValue());
             }
         }
         super.updateUsingItem(usingItem);
@@ -1971,13 +2059,16 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     @Override
-    public void startSleeping(BlockPos pPos) {
-        super.startSleeping(pPos);
+    public boolean startSleeping(BlockPos pPos) {
+        if (!super.startSleeping(pPos)) {
+            return false;
+        }
         this.setHealth(this.getMaxHealth());
         this.favorabilityManager.apply(Type.SLEEP);
         if (this.getOwner() instanceof ServerPlayer serverPlayer) {
             InitTrigger.MAID_EVENT.get().trigger(serverPlayer, TriggerType.MAID_SLEEP);
         }
+        return true;
     }
 
     public void setBackpackDelay() {
@@ -2093,47 +2184,47 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     @Override
-    public boolean isWithinRestriction() {
-        return this.isWithinRestriction(this.blockPosition());
+    public boolean isWithinHome() {
+        return this.isWithinHome(this.blockPosition());
     }
 
     @Override
-    public boolean isWithinRestriction(BlockPos pos) {
-        if (hasRestriction()) {
-            return this.getRestrictCenter().distSqr(pos) < (double) (this.getRestrictRadius() * this.getRestrictRadius());
+    public boolean isWithinHome(BlockPos pos) {
+        if (hasHome()) {
+            return this.getHomePosition().distSqr(pos) < (double) (this.getHomeRadius() * this.getHomeRadius());
         }
         return true;
     }
 
     @Override
-    public void restrictTo(BlockPos pos, int distance) {
+    public void setHomeTo(BlockPos pos, int distance) {
         this.entityData.set(RESTRICT_CENTER, pos);
         this.entityData.set(RESTRICT_RADIUS, (float) distance);
     }
 
     @Override
-    public BlockPos getRestrictCenter() {
+    public BlockPos getHomePosition() {
         return this.entityData.get(RESTRICT_CENTER);
     }
 
     @Override
-    public float getRestrictRadius() {
-        return this.entityData.get(RESTRICT_RADIUS);
+    public int getHomeRadius() {
+        return (int) (float) this.entityData.get(RESTRICT_RADIUS);
     }
 
     @Override
-    public void clearRestriction() {
+    public void clearHome() {
         this.schedulePos.clear(this);
     }
 
     @Override
-    public boolean hasRestriction() {
+    public boolean hasHome() {
         return this.isHomeModeEnable();
     }
 
     public BlockPos getBrainSearchPos() {
-        if (this.hasRestriction()) {
-            return this.getRestrictCenter();
+        if (this.hasHome()) {
+            return this.getHomePosition();
         } else {
             return this.blockPosition();
         }
@@ -2217,23 +2308,43 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     public void setSchedule(MaidSchedule schedule) {
         this.entityData.set(SCHEDULE_MODE, schedule);
         if (this.level instanceof ServerLevel) {
-            this.refreshBrain((ServerLevel) this.level);
+            this.refreshBrain((ServerLevel) this.level());
         }
     }
 
     public Activity getScheduleDetail() {
         MaidSchedule schedule = this.getSchedule();
-        int time = (int) (this.level.getDayTime() % 24000L);
+        int time = (int) (this.level().getOverworldClockTime() % 24000L);
         switch (schedule) {
             case ALL -> {
                 return Activity.WORK;
             }
             case NIGHT -> {
-                return InitEntities.MAID_NIGHT_SHIFT_SCHEDULES.get().getActivityAt(time);
+                return getNightShiftActivity(time);
             }
             default -> {
-                return InitEntities.MAID_DAY_SHIFT_SCHEDULES.get().getActivityAt(time);
+                return getDayShiftActivity(time);
             }
+        }
+    }
+
+    private static Activity getDayShiftActivity(int time) {
+        if (time < 12000) {
+            return Activity.WORK;
+        } else if (time < 16000) {
+            return Activity.IDLE;
+        } else {
+            return Activity.REST;
+        }
+    }
+
+    private static Activity getNightShiftActivity(int time) {
+        if (time < 8000) {
+            return Activity.REST;
+        } else if (time < 12000) {
+            return Activity.IDLE;
+        } else {
+            return Activity.WORK;
         }
     }
 
@@ -2252,7 +2363,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
 
     @Override
     public IMaidBackpack getMaidBackpackType() {
-        ResourceLocation id = ResourceLocation.parse(entityData.get(BACKPACK_TYPE));
+        Identifier id = Identifier.parse(entityData.get(BACKPACK_TYPE));
         return BackpackManager.findBackpack(id).orElse(BackpackManager.getEmptyBackpack());
     }
 
@@ -2296,11 +2407,11 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         return new MaidInvWrapper(this, rangedWrapper);
     }
 
-    public EntityHandsInvWrapper getHandsInvWrapper() {
+    public MaidHandsInvWrapper getHandsInvWrapper() {
         return handsInvWrapper;
     }
 
-    public EntityArmorInvWrapper getArmorInvWrapper() {
+    public InventoryView getArmorInvWrapper() {
         return armorInvWrapper;
     }
 
@@ -2313,14 +2424,14 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     /**
-     * 获取隐藏物品栏
+     * 获取隐藏物品�?
      */
     public ItemStackHandler getHideInv() {
         return hideInv;
     }
 
     /**
-     * 获取任务物品栏
+     * 获取任务物品�?
      */
     public ItemStackHandler getTaskInv() {
         return taskInv;
@@ -2331,13 +2442,13 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     public void setEntityInvulnerable(boolean isInvulnerable) {
-        super.setInvulnerable(isInvulnerable);
+        super.setPermanentlyInvulnerable(isInvulnerable);
         this.entityData.set(DATA_INVULNERABLE, isInvulnerable);
     }
 
     @Override
     public IMaidTask getTask() {
-        ResourceLocation uid = ResourceLocation.parse(entityData.get(DATA_TASK));
+        Identifier uid = Identifier.parse(entityData.get(DATA_TASK));
         return TaskManager.findTask(uid).orElse(TaskManager.getIdleTask());
     }
 
@@ -2356,6 +2467,11 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     public void setInSittingPose(boolean inSittingPose) {
         super.setInSittingPose(inSittingPose);
         setOrderedToSit(inSittingPose);
+        if (inSittingPose && level instanceof ServerLevel) {
+            this.getNavigation().stop();
+            this.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+            this.getBrain().eraseMemory(MemoryModuleType.PATH);
+        }
     }
 
     public MaidGameRecordManager getGameRecordManager() {
@@ -2479,12 +2595,18 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     public Ingredient getTamedItem() {
         // 可以被配置文件和 tag 同时修改
         Ingredient configIngredient = getConfigIngredient(MaidConfig.MAID_TAMED_ITEM.get(), Items.CAKE);
-        Ingredient tagIngredient = Ingredient.of(TagItem.MAID_TAMED_ITEM);
+        Ingredient tagIngredient = Ingredient.of(BuiltInRegistries.ITEM.getOrThrow(TagItem.MAID_TAMED_ITEM));
         return merge(Lists.newArrayList(configIngredient, tagIngredient));
     }
 
     private Ingredient merge(Collection<Ingredient> parts) {
-        return Ingredient.fromValues(parts.stream().flatMap(i -> Arrays.stream(i.getValues())));
+        List<Holder<Item>> all = new ArrayList<>();
+        for (Ingredient part : parts) {
+            for (Holder<Item> holder : part.getValues()) {
+                all.add(holder);
+            }
+        }
+        return Ingredient.of(HolderSet.direct(all));
     }
 
     @SuppressWarnings("all")
@@ -2499,13 +2621,13 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
 
     private static Ingredient getConfigIngredient(String config, Item defaultItem) {
         if (config.startsWith(MaidConfig.TAG_PREFIX)) {
-            ResourceLocation key = ResourceLocation.parse(config.substring(1));
+            Identifier key = Identifier.parse(config.substring(1));
             TagKey<Item> tagKey = TagKey.create(BuiltInRegistries.ITEM.key(), key);
-            return Ingredient.of(tagKey);
+            return Ingredient.of(BuiltInRegistries.ITEM.getOrThrow(tagKey));
         } else {
-            ResourceLocation key = ResourceLocation.parse(config);
+            Identifier key = Identifier.parse(config);
             if (BuiltInRegistries.ITEM.containsKey(key)) {
-                return Ingredient.of(BuiltInRegistries.ITEM.get(key));
+                return Ingredient.of(BuiltInRegistries.ITEM.getValue(key));
             }
         }
         return Ingredient.of(defaultItem);
@@ -2529,13 +2651,13 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     @Override
     public Vec3 handleOnClimbable(Vec3 deltaMovement) {
         Vec3 oriDelta = super.handleOnClimbable(deltaMovement);
-        // 主动爬行过程中严禁水平方向偏移，防止摔伤，y轴保持原样
+        // 主动爬行过程中严禁水平方向偏移，防止摔伤，y轴保持原�?
         if (this.isCanClimb()) {
             Vec3 vec3 = this.position();
             if (vec3.x() % 1 != 0.5D || vec3.z() % 1 != 0.5) {
                 BlockPos currentPosition = this.blockPosition().mutable();
                 Vec3 centerPos = Vec3.atBottomCenterOf(currentPosition);
-                this.moveTo(centerPos.x, vec3.y(), centerPos.z);
+                this.snapTo(centerPos.x, vec3.y(), centerPos.z);
             }
             oriDelta = new Vec3(0, oriDelta.y, 0);
         }
@@ -2543,7 +2665,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     /**
-     * 爬梯子状态加上路径判断
+     * 爬梯子状态加上路径判�?
      */
     @Override
     public boolean onClimbable() {
@@ -2562,7 +2684,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         }
         if (result) {
             result = super.onClimbable();
-            // 用作脚手架和卡在梯子顶部的特判，避免女仆卡在脚手架顶上
+            // 用作脚手架和卡在梯子顶部的特判，避免女仆卡在脚手架顶�?
             if (!result && !this.isSpectator()) {
                 Optional<BlockPos> ladderPos = CommonHooks.isLivingOnLadder(
                         level.getBlockState(blockPosition().below()),
@@ -2573,11 +2695,11 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             }
         }
         if (result) {
-            // 爬梯后一段时间禁用摔落伤害
+            // 爬梯后一段时间禁用摔落伤�?
             this.climbFallDelayTicks = 30;
             // 爬梯时，禁止旋转
             this.getLastClimbablePos().ifPresent(climbablePos -> {
-                BlockState blockState = this.level.getBlockState(climbablePos);
+                BlockState blockState = this.level().getBlockState(climbablePos);
                 blockState.getOptionalValue(HorizontalDirectionalBlock.FACING).ifPresent(direction -> {
                     int yRot = direction.getOpposite().get2DDataValue() * 90;
                     this.setYRot(yRot);
@@ -2589,9 +2711,9 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     /**
-     * 略微修改原版的方法，禁用了向上的动力源
+     * 略微修改原版的方法，禁用了向上的动力�?
      */
-    @Override
+
     public Vec3 handleRelativeFrictionAndCalculateMovement(Vec3 deltaMovement, float friction) {
         this.moveRelative(this.getFrictionInfluencedSpeed(friction), deltaMovement);
         this.setDeltaMovement(this.handleOnClimbable(this.getDeltaMovement()));
@@ -2623,7 +2745,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
 
     @Override
     public void travel(Vec3 travelVector) {
-        if (this.isControlledByLocalInstance() && isInWater()) {
+        if (this.isEffectiveAi() && isInWater()) {
             if (this.getSwimManager().wantToSwim()) {
                 this.moveRelative(0.01F, travelVector);
                 this.move(MoverType.SELF, this.getDeltaMovement());
@@ -2655,33 +2777,38 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
 
     public boolean canUseShield() {
         ItemStack offhandItem = this.getOffhandItem();
-        return offhandItem.canPerformAction(ItemAbilities.SHIELD_BLOCK) && !this.getCooldowns().isOnCooldown(offhandItem.getItem());
+        return offhandItem.getItem() == Items.SHIELD && !this.getCooldowns().isOnCooldown(offhandItem);
     }
 
     @Override
     public boolean isBlocking() {
-        // 调整原版的机制，女仆只要使用了盾牌，立马就能防御投掷物
-        return this.isUsingItem() && !this.useItem.isEmpty() && this.useItem.canPerformAction(ItemAbilities.SHIELD_BLOCK);
+        // 调整原版的机制，女仆只要使用了盾牌，立马就能防御投掷�?
+        return this.isUsingItem() && !this.useItem.isEmpty() && this.useItem.getItem() == Items.SHIELD;
     }
 
-    @Override
+    // TODO 26.2: blockUsingShield and canDisableShield are removed in 26.2.
+    // Shield blocking logic needs to be moved to blockUsingItem(ServerLevel, LivingEntity, DamageSource, float).
+    /*
     protected void blockUsingShield(LivingEntity attacker) {
         super.blockUsingShield(attacker);
         if (attacker.getMainHandItem().canDisableShield(this.useItem, this, attacker)) {
             this.getCooldowns().addCooldown(this.getUseItem().getItem(), 100);
             this.stopUsingItem();
-            this.level.broadcastEntityEvent(this, EntityEvent.SHIELD_DISABLED);
+            this.level().broadcastEntityEvent(this, EntityEvent.SHIELD_DISABLED);
         }
     }
+    */
 
-    @Override
+    // TODO 26.2: hurtCurrentlyUsedShield is removed in 26.2.
+    // Shield damage logic needs to be moved to blockUsingItem or other mechanism.
+    /*
     protected void hurtCurrentlyUsedShield(float damage) {
-        if (this.useItem.canPerformAction(ItemAbilities.SHIELD_BLOCK) && damage >= 3.0F) {
+        if (this.useItem.getItem() == Items.SHIELD && damage >= 3.0F) {
             int damageAmount = 1 + Mth.floor(damage);
             InteractionHand interactionhand = this.getUsedItemHand();
             if (this.level instanceof ServerLevel serverlevel) {
                 this.useItem.hurtAndBreak(damageAmount, serverlevel, this, item -> {
-                    this.onEquippedItemBroken(item, getSlotForHand(interactionhand));
+                    this.onEquippedItemBroken(item, (interactionhand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND));
                     this.stopUsingItem();
                 });
             }
@@ -2692,12 +2819,13 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
                     this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
                 }
                 this.useItem = ItemStack.EMPTY;
-                this.playSound(SoundEvents.SHIELD_BREAK, 0.8F, 0.8F + this.level.random.nextFloat() * 0.4F);
+                this.playSound(SoundEvents.SHIELD_BREAK, 0.8F, 0.8F + this.level().random.nextFloat() * 0.4F);
             } else {
                 this.playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 1.0F);
             }
         }
     }
+    */
 
     public ItemCooldowns getCooldowns() {
         return cooldowns;
@@ -2711,18 +2839,51 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         return navigationManager;
     }
 
+    @Override
+    public boolean isOwnedBy(LivingEntity entity) {
+        var owner = this.getOwnerReference();
+        return owner != null && !Util.NIL_UUID.equals(owner.getUUID()) && owner.matches(entity);
+    }
+
+    @Override
+    public void setOwner(@Nullable LivingEntity owner) {
+        this.setOwnerReference(owner == null ? null : EntityReference.of(owner.getUUID()));
+    }
+
+    @Override
+    public void setOwnerReference(@Nullable EntityReference<LivingEntity> owner) {
+        var previous = this.getOwnerReference();
+        UUID previousId = previous == null ? null : previous.getUUID();
+        // Keep a stable UUID, as before 26.2, rather than retaining a mutable player instance.
+        super.setOwnerReference(owner == null ? null : EntityReference.of(owner.getUUID()));
+        logOwnerChange(previousId);
+    }
+
+    private void logOwnerChange(@Nullable UUID previousId) {
+        var owner = this.getOwnerReference();
+        UUID currentId = owner == null ? null : owner.getUUID();
+        if (!this.level().isClientSide() && previousId != null && !Objects.equals(previousId, currentId)) {
+            String caller = StackWalker.getInstance().walk(frames -> frames
+                    .filter(frame -> !EntityMaid.class.getName().equals(frame.getClassName())).findFirst()
+                    .map(frame -> frame.getClassName() + "." + frame.getMethodName()).orElse("unknown"));
+            TouhouLittleMaid.LOGGER.warn("Maid ownership changed: maid={}, previousOwner={}, owner={}, caller={}",
+                    this.getUUID(), previousId, currentId, caller);
+        }
+    }
+
     /**
      * 参考自 <a href="https://github.com/Snownee/Companion/blob/1.20-forge/src/main/java/snownee/companion/Hooks.java#L313-L322">Snownee's Companion</a>
      * <p>
-     * 更加高效的 owner 寻找方式
+     * 更加高效�?owner 寻找方式
      */
     @Override
     @Nullable
     public LivingEntity getOwner() {
-        UUID uuid = this.getOwnerUUID();
-        if (uuid == null) {
+        var ownerRef = this.getOwnerReference();
+        if (ownerRef == null) {
             return null;
         }
+        UUID uuid = ownerRef.getUUID();
         MinecraftServer server = this.level().getServer();
         if (server == null) {
             return this.level().getPlayerByUUID(uuid);
@@ -2749,7 +2910,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         } else if (!canTeleportTo(new BlockPos(x, y, z))) {
             return false;
         } else {
-            this.moveTo(x + 0.5, y, z + 0.5, this.getYRot(), this.getXRot());
+            this.snapTo(x + 0.5, y, z + 0.5, this.getYRot(), this.getXRot());
             this.getNavigation().stop();
             this.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
             this.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
@@ -2770,7 +2931,7 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             return false;
         }
 
-        // 再检查路径节点类型和碰撞箱
+        // 再检查路径节点类型和碰撞�?
         PathType pathNodeType = WalkNodeEvaluator.getPathTypeStatic(this, pos);
         if (pathNodeType == PathType.WALKABLE || pathNodeType == PathType.WATER) {
             BlockPos blockPos = pos.subtract(this.blockPosition());
@@ -2807,11 +2968,11 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
             pos = pos.yRot(-this.getYRot() * Mth.DEG_TO_RAD);
             pos = pos.add(this.getX(), this.getEyeY(), this.getZ());
 
-            ItemParticleOption option = new ItemParticleOption(ParticleTypes.ITEM, stack);
+            ItemParticleOption option = new ItemParticleOption(ParticleTypes.ITEM, stack.getItem());
             if (this.level instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(option, pos.x, pos.y, pos.z, 1, speed.x, speed.y + 0.05, speed.z, 0.0);
             } else {
-                this.level.addParticle(option, pos.x, pos.y, pos.z, speed.x, speed.y + 0.05, speed.z);
+                this.level().addParticle(option, pos.x, pos.y, pos.z, speed.x, speed.y + 0.05, speed.z);
             }
         }
     }

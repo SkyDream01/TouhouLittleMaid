@@ -7,69 +7,94 @@ import com.github.tartaricacid.touhoulittlemaid.config.subconfig.MiscConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.resources.Identifier;
 
-import java.util.Objects;
 
-public class EntityFairyRenderer extends MobRenderer<EntityFairy, SimpleBedrockModel<EntityFairy>> {
-    private static final ResourceLocation TEXTURE_0 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_0.png");
-    private static final ResourceLocation TEXTURE_1 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_1.png");
-    private static final ResourceLocation TEXTURE_2 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_2.png");
-    private static final ResourceLocation TEXTURE_3 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_3.png");
-    private static final ResourceLocation TEXTURE_4 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_4.png");
-    private static final ResourceLocation TEXTURE_5 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_5.png");
-    private static final ResourceLocation TEXTURE_6 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_6.png");
-    private static final ResourceLocation TEXTURE_7 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_7.png");
-    private static final ResourceLocation TEXTURE_8 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_8.png");
-    private static final ResourceLocation TEXTURE_9 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_9.png");
-    private static final ResourceLocation TEXTURE_10 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_10.png");
-    private static final ResourceLocation TEXTURE_11 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_11.png");
-    private static final ResourceLocation TEXTURE_12 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_12.png");
-    private static final ResourceLocation TEXTURE_13 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_13.png");
-    private static final ResourceLocation TEXTURE_14 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_14.png");
-    private static final ResourceLocation TEXTURE_15 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_15.png");
-    private static final ResourceLocation TEXTURE_16 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_16.png");
-    private static final ResourceLocation TEXTURE_17 = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_17.png");
+
+public class EntityFairyRenderer extends MobRenderer<EntityFairy, EntityFairyRenderer.FairyRenderState, SimpleBedrockModel<LivingEntityRenderState>> {
+    private static final Identifier TEXTURE_0 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_0.png");
+    private static final Identifier TEXTURE_1 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_1.png");
+    private static final Identifier TEXTURE_2 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_2.png");
+    private static final Identifier TEXTURE_3 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_3.png");
+    private static final Identifier TEXTURE_4 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_4.png");
+    private static final Identifier TEXTURE_5 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_5.png");
+    private static final Identifier TEXTURE_6 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_6.png");
+    private static final Identifier TEXTURE_7 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_7.png");
+    private static final Identifier TEXTURE_8 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_8.png");
+    private static final Identifier TEXTURE_9 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_9.png");
+    private static final Identifier TEXTURE_10 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_10.png");
+    private static final Identifier TEXTURE_11 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_11.png");
+    private static final Identifier TEXTURE_12 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_12.png");
+    private static final Identifier TEXTURE_13 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_13.png");
+    private static final Identifier TEXTURE_14 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_14.png");
+    private static final Identifier TEXTURE_15 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_15.png");
+    private static final Identifier TEXTURE_16 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_16.png");
+    private static final Identifier TEXTURE_17 = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/maid_fairy/maid_fairy_17.png");
+
+    public static class FairyRenderState extends LivingEntityRenderState {
+        public int fairyTypeOrdinal;
+        public boolean onGround;
+        public String name = "";
+    }
 
     private final NewEntityFairyRenderer newEntityFairyRenderer;
     private final EntityBabyFairyRenderer babyFairyRenderer;
 
     public EntityFairyRenderer(EntityRendererProvider.Context context) {
-        super(context, Objects.requireNonNull(BedrockModelLoader.getModel(BedrockModelLoader.MAID_FAIRY)), 0.5f);
+        super(context, new SimpleBedrockModel<>(), 0.5f);
         this.newEntityFairyRenderer = new NewEntityFairyRenderer(context);
         this.babyFairyRenderer = new EntityBabyFairyRenderer(context);
     }
 
     @Override
-    public void render(EntityFairy fairy, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    public FairyRenderState createRenderState() {
+        return new FairyRenderState();
+    }
+
+    @Override
+    public void extractRenderState(EntityFairy entity, FairyRenderState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.fairyTypeOrdinal = entity.getFairyTypeOrdinal();
+        state.onGround = entity.onGround();
+        state.name = entity.getName().getString();
+    }
+
+    @Override
+    public void submit(FairyRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
         if (MiscConfig.USE_NEW_MAID_FAIRY_MODEL.get()) {
-            if (fairy.isBaby()) {
-                babyFairyRenderer.render(fairy, entityYaw, partialTicks, poseStack, buffer, packedLight);
+            if (state.isBaby) {
+                babyFairyRenderer.submit(state, poseStack, submitNodeCollector, camera);
             } else {
-                newEntityFairyRenderer.render(fairy, entityYaw, partialTicks, poseStack, buffer, packedLight);
+                newEntityFairyRenderer.submit(state, poseStack, submitNodeCollector, camera);
             }
         } else {
-            super.render(fairy, entityYaw, partialTicks, poseStack, buffer, packedLight);
+            SimpleBedrockModel<LivingEntityRenderState> model = BedrockModelLoader.getModel(BedrockModelLoader.MAID_FAIRY);
+            if (model != null) {
+                this.model = model;
+            }
+            super.submit(state, poseStack, submitNodeCollector, camera);
         }
     }
 
     @Override
-    protected void setupRotations(EntityFairy fairy, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTicks, float scale) {
-        super.setupRotations(fairy, poseStack, ageInTicks, rotationYaw, partialTicks, scale);
-        if (!fairy.onGround()) {
-            poseStack.mulPose(Axis.XN.rotation(8 * (float) Math.PI / 180.0f));
+    protected void setupRotations(FairyRenderState state, PoseStack poseStack, float bodyRot, float entityScale) {
+        super.setupRotations(state, poseStack, bodyRot, entityScale);
+        if (!state.onGround) {
+            poseStack.rotate(Axis.XN.rotation(8 * (float) Math.PI / 180.0f));
         }
     }
 
     @Override
-    public ResourceLocation getTextureLocation(EntityFairy entity) {
+    public Identifier getTextureLocation(FairyRenderState state) {
         if (MiscConfig.USE_NEW_MAID_FAIRY_MODEL.get()) {
-            return newEntityFairyRenderer.getTextureLocation(entity);
+            return newEntityFairyRenderer.getTextureLocation(state);
         }
-        return switch (entity.getFairyTypeOrdinal()) {
+        return switch (state.fairyTypeOrdinal) {
             case 1 -> TEXTURE_1;
             case 2 -> TEXTURE_2;
             case 3 -> TEXTURE_3;

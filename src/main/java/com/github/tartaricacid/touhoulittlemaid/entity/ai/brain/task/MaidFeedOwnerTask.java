@@ -17,7 +17,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.CombinedInvWrapper;
 
 public class MaidFeedOwnerTask extends MaidCheckRateTask {
     private static final int MAX_DELAY_TIME = 20;
@@ -37,7 +37,7 @@ public class MaidFeedOwnerTask extends MaidCheckRateTask {
     protected boolean checkExtraStartConditions(ServerLevel worldIn, EntityMaid maid) {
         if (super.checkExtraStartConditions(worldIn, maid)) {
             LivingEntity owner = maid.getOwner();
-            if (owner instanceof Player && owner.isAlive() && maid.isWithinRestriction(owner.blockPosition())) {
+            if (owner instanceof Player && owner.isAlive() && maid.isWithinHome(owner.blockPosition())) {
                 if (owner.closerThan(maid, closeEnoughDist)) {
                     return true;
                 }

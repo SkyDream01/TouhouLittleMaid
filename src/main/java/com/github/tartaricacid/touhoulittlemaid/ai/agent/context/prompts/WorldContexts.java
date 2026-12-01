@@ -5,7 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.ai.agent.context.GameContextRegi
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 
@@ -33,7 +33,7 @@ public final class WorldContexts {
 
         @Override
         public String getValue(EntityMaid maid) {
-            long time = maid.level.getDayTime();
+            long time = maid.level().getOverworldClockTime();
             long hours = (time / 1000 + 6) % 24;
             long minutes = (time % 1000) / (50 / 3);
             return TIME_FORMAT.formatted(hours, minutes);
@@ -47,7 +47,7 @@ public final class WorldContexts {
 
         @Override
         public String getValue(EntityMaid maid) {
-            Level level = maid.level;
+            Level level = maid.level();
             if (level.isThundering()) {
                 return THUNDERING;
             }
@@ -65,7 +65,7 @@ public final class WorldContexts {
 
         @Override
         public String getValue(EntityMaid maid) {
-            ResourceKey<Level> dimension = maid.level.dimension();
+            ResourceKey<Level> dimension = maid.level().dimension();
             if (dimension == Level.OVERWORLD) {
                 return OVERWORLD;
             }
@@ -75,7 +75,7 @@ public final class WorldContexts {
             if (dimension == Level.END) {
                 return END;
             }
-            return dimension.location().toString();
+            return dimension.identifier().toString();
         }
     }
 
@@ -86,8 +86,8 @@ public final class WorldContexts {
 
         @Override
         public String getValue(EntityMaid maid) {
-            Biome biome = maid.level.getBiome(maid.blockPosition()).value();
-            ResourceLocation key = maid.level.registryAccess().registryOrThrow(Registries.BIOME).getKey(biome);
+            Biome biome = maid.level().getBiome(maid.blockPosition()).value();
+            Identifier key = maid.level().registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome);
             return key == null ? UNKNOWN_BIOME : key.toString();
         }
     }

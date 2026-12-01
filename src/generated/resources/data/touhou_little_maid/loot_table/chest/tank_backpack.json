@@ -6,35 +6,29 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "functions": [
-            {
-              "count": 9000,
-              "fluid_id": "minecraft:lava",
-              "function": "touhou_little_maid:set_tank_count"
-            }
-          ],
+          "modifier": {
+            "count": 9000,
+            "fluid_id": "minecraft:lava",
+            "type": "touhou_little_maid:set_tank_count"
+          },
           "name": "touhou_little_maid:tank_backpack"
         },
         {
           "type": "minecraft:item",
-          "functions": [
-            {
-              "count": 4000,
-              "fluid_id": "minecraft:lava",
-              "function": "touhou_little_maid:set_tank_count"
-            }
-          ],
+          "modifier": {
+            "count": 4000,
+            "fluid_id": "minecraft:lava",
+            "type": "touhou_little_maid:set_tank_count"
+          },
           "name": "touhou_little_maid:tank_backpack"
         },
         {
           "type": "minecraft:item",
-          "functions": [
-            {
-              "count": 3000,
-              "fluid_id": "minecraft:lava",
-              "function": "touhou_little_maid:set_tank_count"
-            }
-          ],
+          "modifier": {
+            "count": 3000,
+            "fluid_id": "minecraft:lava",
+            "type": "touhou_little_maid:set_tank_count"
+          },
           "name": "touhou_little_maid:tank_backpack"
         },
         {

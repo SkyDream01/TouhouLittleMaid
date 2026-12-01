@@ -7,8 +7,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -17,15 +19,15 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-public class AltarRecipeSerializer implements RecipeSerializer<AltarRecipe> {
+public class AltarRecipeSerializer {
     public static final MapCodec<AltarRecipe> CODEC = RecordCodecBuilder.mapCodec(
             instance -> instance.group(
                     Codec.STRING.optionalFieldOf("group", StringUtils.EMPTY).forGetter(AltarRecipe::getGroup),
                     CraftingBookCategory.CODEC.fieldOf("category").orElse(CraftingBookCategory.MISC).forGetter(AltarRecipe::getCategory),
                     Ingredient.CODEC.listOf().fieldOf("ingredients").flatXmap(AltarRecipeSerializer::checkIngredients, DataResult::success).forGetter(AltarRecipe::getIngredients),
                     Codec.FLOAT.fieldOf("power").forGetter(AltarRecipe::getPower),
-                    ItemStack.STRICT_CODEC.fieldOf("result").forGetter(AltarRecipe::getResult),
-                    ResourceLocation.CODEC.fieldOf("entity").forGetter(AltarRecipe::getEntityType),
+                    ItemStackTemplate.CODEC.fieldOf("result").forGetter(AltarRecipe::getResultTemplate),
+                    Identifier.CODEC.fieldOf("entity").forGetter(AltarRecipe::getEntityType),
                     Codec.STRING.optionalFieldOf("lang", StringUtils.EMPTY).forGetter(AltarRecipe::getLangKey)
             ).apply(instance, AltarRecipe::new)
     );
@@ -39,18 +41,18 @@ public class AltarRecipeSerializer implements RecipeSerializer<AltarRecipe> {
             if (aingredient.length > 6) {
                 return DataResult.error(() -> "Too many ingredients for shapeless recipe. The maximum is: 6");
             }
-            return DataResult.success(NonNullList.of(Ingredient.EMPTY, aingredient));
+            return DataResult.success(NonNullList.of(Ingredient.of(Items.STICK), aingredient));
         }
     }
 
     private AltarRecipe fromNetwork(RegistryFriendlyByteBuf byteBuf) {
         String group = byteBuf.readUtf();
         CraftingBookCategory category = byteBuf.readEnum(CraftingBookCategory.class);
-        NonNullList<Ingredient> ingredients = NonNullList.withSize(byteBuf.readVarInt(), Ingredient.EMPTY);
+        NonNullList<Ingredient> ingredients = NonNullList.withSize(byteBuf.readVarInt(), Ingredient.of(Items.STICK));
         ingredients.replaceAll((ingredient) -> Ingredient.CONTENTS_STREAM_CODEC.decode(byteBuf));
         float power = byteBuf.readFloat();
-        ItemStack result = ItemStack.STREAM_CODEC.decode(byteBuf);
-        ResourceLocation entityType = byteBuf.readResourceLocation();
+        ItemStackTemplate result = ItemStackTemplate.STREAM_CODEC.decode(byteBuf);
+        Identifier entityType = byteBuf.readIdentifier();
         String langKey = byteBuf.readUtf();
         return new AltarRecipe(group, category, ingredients, power, result, entityType, langKey);
     }
@@ -63,18 +65,21 @@ public class AltarRecipeSerializer implements RecipeSerializer<AltarRecipe> {
             Ingredient.CONTENTS_STREAM_CODEC.encode(friendlyByteBuf, ingredient);
         }
         friendlyByteBuf.writeFloat(altarRecipe.getPower());
-        ItemStack.STREAM_CODEC.encode(friendlyByteBuf, altarRecipe.getResult());
-        friendlyByteBuf.writeResourceLocation(altarRecipe.getEntityType());
+        ItemStackTemplate.STREAM_CODEC.encode(friendlyByteBuf, altarRecipe.getResultTemplate());
+        friendlyByteBuf.writeIdentifier(altarRecipe.getEntityType());
         friendlyByteBuf.writeUtf(altarRecipe.getLangKey());
     }
 
-    @Override
     public MapCodec<AltarRecipe> codec() {
         return CODEC;
     }
 
-    @Override
     public StreamCodec<RegistryFriendlyByteBuf, AltarRecipe> streamCodec() {
         return StreamCodec.of(this::toNetwork, this::fromNetwork);
+    }
+
+    public static RecipeSerializer<AltarRecipe> create() {
+        AltarRecipeSerializer serializer = new AltarRecipeSerializer();
+        return new RecipeSerializer<>(serializer.codec(), serializer.streamCodec());
     }
 }

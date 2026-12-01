@@ -5,7 +5,8 @@ import com.github.tartaricacid.touhoulittlemaid.compat.tbackpack.TBackpackCompat
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
 
 import java.util.function.Predicate;
 
@@ -28,7 +29,7 @@ public class TBackpackSlotRef extends CuriosSlotRef {
         if (backpackStack.isEmpty()) {
             return false;
         }
-        var handler = backpackStack.getCapability(Capabilities.ItemHandler.ITEM);
+        var handler = getItemHandler(backpackStack);
         if (handler == null) {
             return false;
         }
@@ -47,7 +48,7 @@ public class TBackpackSlotRef extends CuriosSlotRef {
         if (backpackStack.isEmpty()) {
             return itemStack;
         }
-        var handler = backpackStack.getCapability(Capabilities.ItemHandler.ITEM);
+        var handler = getItemHandler(backpackStack);
         if (handler == null) {
             return itemStack;
         }
@@ -67,11 +68,16 @@ public class TBackpackSlotRef extends CuriosSlotRef {
         if (backpackStack.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        var handler = backpackStack.getCapability(Capabilities.ItemHandler.ITEM);
+        var handler = getItemHandler(backpackStack);
         if (handler == null) {
             return ItemStack.EMPTY;
         }
         return extractFromHandler(handler, filter, maxCount);
+    }
+
+    private static IItemHandler getItemHandler(ItemStack stack) {
+        var resources = ItemAccess.forStack(stack).getCapability(Capabilities.Item.ITEM);
+        return resources == null ? null : IItemHandler.of(resources);
     }
 
     private static ItemStack extractFromHandler(IItemHandler handler, Predicate<ItemStack> filter, int maxCount) {

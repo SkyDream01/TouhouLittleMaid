@@ -4,23 +4,26 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.config.subconfig.VanillaConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.ExperienceOrbRenderState;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.ExperienceOrbRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ExperienceOrb;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-public class ReplaceExperienceOrbRenderer extends EntityRenderer<ExperienceOrb> {
-    private static final ResourceLocation POINT_ITEM_TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/entity/point_item.png");
-    private static final RenderType RENDER_TYPE = RenderType.entityCutoutNoCull(POINT_ITEM_TEXTURE);
+public class ReplaceExperienceOrbRenderer extends EntityRenderer<ExperienceOrb, ExperienceOrbRenderState> {
+    private static final Identifier POINT_ITEM_TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/entity/point_item.png");
+    private static final RenderType RENDER_TYPE = RenderTypes.entityCutout(POINT_ITEM_TEXTURE);
     private final ExperienceOrbRenderer vanillaRender;
 
     public ReplaceExperienceOrbRenderer(EntityRendererProvider.Context context) {
@@ -28,6 +31,17 @@ public class ReplaceExperienceOrbRenderer extends EntityRenderer<ExperienceOrb> 
         this.shadowRadius = 0.15F;
         this.shadowStrength = 0.75F;
         this.vanillaRender = new ExperienceOrbRenderer(context);
+    }
+
+    @Override
+    public ExperienceOrbRenderState createRenderState() {
+        return new ExperienceOrbRenderState();
+    }
+
+    @Override
+    public void extractRenderState(ExperienceOrb entity, ExperienceOrbRenderState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.icon = entity.getIcon();
     }
 
     private static void vertex(VertexConsumer pConsumer, Matrix4f pMatrix, Matrix3f pMatrixNormal, float pX, float pY, int pRed, int pGreen, int pBlue, float pTexU, float pTexV, int pPackedLight) {
@@ -40,37 +54,37 @@ public class ReplaceExperienceOrbRenderer extends EntityRenderer<ExperienceOrb> 
     }
 
     @Override
-    public void render(ExperienceOrb orb, float pEntityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    public void submit(ExperienceOrbRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
         if (VanillaConfig.REPLACE_XP_TEXTURE.get()) {
-            renderPointItem(orb, pEntityYaw, partialTicks, poseStack, buffer, packedLight);
+            renderPointItem(state, poseStack, submitNodeCollector, camera);
         } else {
-            vanillaRender.render(orb, pEntityYaw, partialTicks, poseStack, buffer, packedLight);
+            vanillaRender.submit(state, poseStack, submitNodeCollector, camera);
         }
     }
 
-    private void renderPointItem(ExperienceOrb orb, float pEntityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    private void renderPointItem(ExperienceOrbRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
         poseStack.pushPose();
-        int icon = orb.getIcon();
+        int icon = state.icon;
         float texU1 = (float) (icon % 4 * 16) / 64.0F;
         float texU2 = (float) (icon % 4 * 16 + 16) / 64.0F;
         float texV2 = (float) (icon / 4 * 16) / 64.0F;
         float texV1 = (float) (icon / 4 * 16 + 16) / 64.0F;
         poseStack.translate(0.0F, 0.1F, 0.0F);
-        poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
+        poseStack.rotate(camera.orientation);
         poseStack.scale(0.3F, 0.3F, 0.3F);
-        VertexConsumer consumer = buffer.getBuffer(RENDER_TYPE);
-        PoseStack.Pose lasted = poseStack.last();
-        Matrix4f pose = lasted.pose();
-        Matrix3f normal = lasted.normal();
-        vertex(consumer, pose, normal, -0.5F, -0.25F, 255, 255, 255, texU1, texV1, packedLight);
-        vertex(consumer, pose, normal, 0.5F, -0.25F, 255, 255, 255, texU2, texV1, packedLight);
-        vertex(consumer, pose, normal, 0.5F, 0.75F, 255, 255, 255, texU2, texV2, packedLight);
-        vertex(consumer, pose, normal, -0.5F, 0.75F, 255, 255, 255, texU1, texV2, packedLight);
+        submitNodeCollector.submitCustomGeometry(poseStack, RENDER_TYPE, (pose, buffer) -> {
+            Matrix4f poseMatrix = pose.pose();
+            Matrix3f normalMatrix = pose.normal();
+            vertex(buffer, poseMatrix, normalMatrix, -0.5F, -0.25F, 255, 255, 255, texU1, texV1, state.lightCoords);
+            vertex(buffer, poseMatrix, normalMatrix, 0.5F, -0.25F, 255, 255, 255, texU2, texV1, state.lightCoords);
+            vertex(buffer, poseMatrix, normalMatrix, 0.5F, 0.75F, 255, 255, 255, texU2, texV2, state.lightCoords);
+            vertex(buffer, poseMatrix, normalMatrix, -0.5F, 0.75F, 255, 255, 255, texU1, texV2, state.lightCoords);
+        });
         poseStack.popPose();
-        super.render(orb, pEntityYaw, partialTicks, poseStack, buffer, packedLight);
+        super.submit(state, poseStack, submitNodeCollector, camera);
     }
 
-    public ResourceLocation getTextureLocation(ExperienceOrb pEntity) {
+    public Identifier getTextureLocation(ExperienceOrb pEntity) {
         return POINT_ITEM_TEXTURE;
     }
 }

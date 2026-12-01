@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.event.maid;
 
+import net.minecraft.server.level.ServerLevel;
+
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -7,8 +9,8 @@ import net.minecraft.world.item.PotionItem;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemHandlerHelper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.CombinedInvWrapper;
 
 @EventBusSubscriber
 public class PotionItemUse {
@@ -24,7 +26,7 @@ public class PotionItemUse {
                 ItemStack leftStack = ItemHandlerHelper.insertItemStacked(inv, new ItemStack(Items.GLASS_BOTTLE), false);
                 // 如果背包满了，那就生成掉落物，预防一些改动物品堆叠的模组
                 if (!leftStack.isEmpty()) {
-                    maid.spawnAtLocation(leftStack);
+                    maid.spawnAtLocation((ServerLevel) maid.level(), leftStack);
                 }
                 event.setResultStack(potionStack);
             } else {

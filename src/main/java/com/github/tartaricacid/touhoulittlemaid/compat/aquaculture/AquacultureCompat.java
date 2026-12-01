@@ -1,12 +1,14 @@
 package com.github.tartaricacid.touhoulittlemaid.compat.aquaculture;
 
+import net.minecraft.core.registries.Registries;
+
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.compat.aquaculture.client.AquacultureClientRegister;
 import com.github.tartaricacid.touhoulittlemaid.compat.aquaculture.entity.AquacultureFishingHook;
 import com.github.tartaricacid.touhoulittlemaid.compat.aquaculture.entity.AquacultureFishingType;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.fishing.FishingTypeManager;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,13 +35,13 @@ public class AquacultureCompat {
 
     private static void registerAll(IEventBus eventBus) {
         eventBus.register(new AquacultureCompat());
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
             eventBus.register(new AquacultureClientRegister());
         }
     }
 
     @SubscribeEvent
     public void register(RegisterEvent event) {
-        event.register(BuiltInRegistries.ENTITY_TYPE.key(), helper -> helper.register(ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "aquaculture_fishing_hook"), AquacultureFishingHook.TYPE));
+        event.register(BuiltInRegistries.ENTITY_TYPE.key(), helper -> helper.register(Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "aquaculture_fishing_hook"), AquacultureFishingHook.TYPE));
     }
 }

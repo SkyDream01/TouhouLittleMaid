@@ -1,11 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAndItemTransformEvent;
-import com.github.tartaricacid.touhoulittlemaid.compat.ysm.YsmCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.YsmCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
 import com.github.tartaricacid.touhoulittlemaid.inventory.tooltip.ItemMaidTooltip;
 import com.github.tartaricacid.touhoulittlemaid.inventory.tooltip.YsmMaidInfo;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidDataStorage;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidOwnerData;
 import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
@@ -22,6 +24,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import org.apache.commons.lang3.StringUtils;
@@ -33,7 +39,6 @@ import static com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.MO
 
 public abstract class AbstractStoreMaidItem extends Item {
     static final String CUSTOM_NAME = "CustomName";
-    private static final String MAID_OWNER = "Owner";
 
     public AbstractStoreMaidItem(Properties properties) {
         super(properties);
@@ -42,8 +47,9 @@ public abstract class AbstractStoreMaidItem extends Item {
     public static void storeMaidData(ItemStack stack, EntityMaid maid) {
         CustomData compoundData = stack.get(InitDataComponent.MAID_INFO);
         if (compoundData == null) {
-            CompoundTag tag = new CompoundTag();
-            maid.saveWithoutId(tag);
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, maid.registryAccess());
+            maid.saveWithoutId(output);
+            CompoundTag tag = output.buildResult();
 
             var event = new MaidAndItemTransformEvent.ToItem(maid, stack, tag);
             NeoForge.EVENT_BUS.post(event);
@@ -58,10 +64,10 @@ public abstract class AbstractStoreMaidItem extends Item {
             entity.setGlowingTag(true);
         }
         if (!entity.isInvulnerable()) {
-            entity.setInvulnerable(true);
+            entity.setPermanentlyInvulnerable(true);
         }
         Vec3 position = entity.position();
-        int minY = entity.level.getMinBuildHeight();
+        int minY = entity.level.getMinY();
         if (position.y < minY) {
             entity.setNoGravity(true);
             entity.setDeltaMovement(Vec3.ZERO);
@@ -76,13 +82,13 @@ public abstract class AbstractStoreMaidItem extends Item {
         if (maidInfo == null) {
             return Optional.empty();
         }
-        Optional<String> modelId = maidInfo.read(Codec.STRING.fieldOf(MODEL_ID_TAG_NAME)).result();
+        CompoundTag data = MaidDataStorage.read(maidInfo.copyTag());
+        Optional<String> modelId = data.read(Codec.STRING.fieldOf(MODEL_ID_TAG_NAME));
         if (modelId.isEmpty()) {
             return Optional.empty();
         }
-        String customName = maidInfo.read(Codec.STRING.fieldOf(CUSTOM_NAME)).result().orElse(StringUtils.EMPTY);
-        // YSM 渲染相关数据
-        YsmMaidInfo ysmMaidInfo = YsmCompat.getYsmMaidInfo(maidInfo.copyTag());
+        String customName = maidInfo.copyTag().read(Codec.STRING.fieldOf(CUSTOM_NAME)).orElse(StringUtils.EMPTY);
+        YsmMaidInfo ysmMaidInfo = YsmCompat.getYsmMaidInfo(data);
         return Optional.of(new ItemMaidTooltip(modelId.get(), customName, ysmMaidInfo));
     }
 
@@ -91,29 +97,32 @@ public abstract class AbstractStoreMaidItem extends Item {
         CustomData compoundData = stack.get(InitDataComponent.MAID_INFO);
         if (compoundData != null) {
             CompoundTag maidCompound = compoundData.copyTag();
-            UUID ownerUid = maidCompound.getUUID(MAID_OWNER);
+            UUID ownerUid = MaidOwnerData.read(maidCompound).orElse(Util.NIL_UUID);
             if (!player.getUUID().equals(ownerUid)) {
                 MutableComponent tip = Component.translatable("tooltips.touhou_little_maid.smart_slab.not_your_maid").withStyle(ChatFormatting.DARK_RED);
-                if (!worldIn.isClientSide) {
+                if (!worldIn.isClientSide()) {
                     player.sendSystemMessage(tip);
                 }
                 return InteractionResult.FAIL;
+            }
+            if (worldIn.isClientSide()) {
+                return InteractionResult.SUCCESS;
             }
 
             var event = new MaidAndItemTransformEvent.ToMaid(maid, stack, maidCompound);
             NeoForge.EVENT_BUS.post(event);
 
-            maid.load(maidCompound);
-            maid.moveTo(context.getClickedPos().above(), 0, 0);
+            maid.load(TagValueInput.create(ProblemReporter.DISCARDING, maid.registryAccess(), maidCompound));
+            maid.snapTo(context.getClickedPos().above(), 0, 0);
             if (worldIn instanceof ServerLevel) {
                 worldIn.addFreshEntity(maid);
             }
             maid.spawnExplosionParticle();
-            maid.playSound(SoundEvents.PLAYER_SPLASH, 1.0F, worldIn.random.nextFloat() * 0.1F + 0.9F);
+            maid.playSound(SoundEvents.PLAYER_SPLASH, 1.0F, worldIn.getRandom().nextFloat() * 0.1F + 0.9F);
             runnable.run();
-            return InteractionResult.sidedSuccess(worldIn.isClientSide);
+            return InteractionResult.SUCCESS;
         } else {
-            if (worldIn.isClientSide) {
+            if (worldIn.isClientSide()) {
                 player.sendSystemMessage(Component.translatable("message.touhou_little_maid.photo.have_no_nbt_data"));
             }
         }

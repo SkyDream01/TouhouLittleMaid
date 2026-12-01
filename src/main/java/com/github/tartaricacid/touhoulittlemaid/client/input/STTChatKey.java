@@ -13,30 +13,29 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 
-@OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(value = Dist.CLIENT)
 public class STTChatKey {
+    private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("touhou_little_maid", "main"));
     public static final KeyMapping STT_CHAT_KEY = new KeyMapping("key.touhou_little_maid.stt_chat.desc",
             KeyConflictContext.IN_GAME,
             KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_X,
-            "key.category.touhou_little_maid");
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_X,
+            CATEGORY);
 
     @SubscribeEvent
     public static void onSttChatPress(InputEvent.Key event) {
@@ -55,22 +54,20 @@ public class STTChatKey {
                 return;
             }
             STT_CHAT_KEY.consumeClick();
-            if (event.getAction() == GLFW.GLFW_PRESS) {
+            if (event.getAction() == InputConstants.PRESS) {
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(InitSounds.RECORDING_START.get(), 1f));
                 getNearestMaid(player, STTChatKey::sttStart, true);
                 return;
             }
-            if (event.getAction() == GLFW.GLFW_RELEASE) {
+            if (event.getAction() == InputConstants.RELEASE) {
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(InitSounds.RECORDING_END.get(), 1f));
                 getNearestMaid(player, STTChatKey::sttStop, false);
             }
         }
     }
 
-    @SuppressWarnings("removal")
     private static boolean keyIsMatch(InputEvent.Key event) {
-        return STT_CHAT_KEY.matches(event.getKey(), event.getScanCode())
-               && STT_CHAT_KEY.getKeyModifier().equals(KeyModifier.getActiveModifier());
+        return STT_CHAT_KEY.matches(event.getKeyEvent());
     }
 
     private static void getNearestMaid(LocalPlayer player, Consumer<EntityMaid> consumer, boolean isStart) {
@@ -91,11 +88,11 @@ public class STTChatKey {
     private static boolean isInGame() {
         Minecraft mc = Minecraft.getInstance();
         // 不能是加载界面
-        if (mc.getOverlay() != null) {
+        if (mc.gui.overlay() != null) {
             return false;
         }
         // 不能打开任何 GUI
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             return false;
         }
         // 当前窗口捕获鼠标操作

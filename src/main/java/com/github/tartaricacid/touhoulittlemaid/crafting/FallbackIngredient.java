@@ -8,7 +8,10 @@ import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.crafting.ICustomIngredient;
@@ -46,8 +49,8 @@ public final class FallbackIngredient implements ICustomIngredient {
     }
 
     @Override
-    public Stream<ItemStack> getItems() {
-        return Stream.of(this.resolvedIngredient.getItems());
+    public Stream<Holder<Item>> items() {
+        return this.resolvedIngredient.items();
     }
 
     @Override
@@ -71,7 +74,7 @@ public final class FallbackIngredient implements ICustomIngredient {
                 return parsed.get();
             }
         }
-        return Ingredient.EMPTY;
+        return Ingredient.of(Items.BARRIER);
     }
 
     public record FallbackEntry(String modid, JsonElement value) {

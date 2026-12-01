@@ -10,7 +10,7 @@ import org.apache.logging.log4j.MarkerManager;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.URISyntaxException;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
@@ -65,7 +65,7 @@ public class CommonDefaultPack {
         String jarDefaultPackPath = "/assets/%s/%s/%s".formatted(TouhouLittleMaid.MOD_ID, CUSTOM_PACK_DIR_NAME, DEFAULT_PACK_NAME);
         try {
             GetJarResources.copyFolder(jarDefaultPackPath, packFolder.toPath());
-        } catch (URISyntaxException | IOException e) {
+        } catch (IOException e) {
             LOGGER.error(MARKER, "Failed to unpack default pack: {}", jarDefaultPackPath, e);
         }
     }

@@ -6,22 +6,44 @@ import com.github.tartaricacid.touhoulittlemaid.entity.projectile.DanmakuType;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityDanmaku;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-public class EntityDanmakuRenderer extends EntityRenderer<EntityDanmaku> {
-    private static final ResourceLocation DANMAKU_TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/entity/danmaku.png");
-    private static final RenderType RENDER_TYPE = RenderType.itemEntityTranslucentCull(DANMAKU_TEXTURE);
+public class EntityDanmakuRenderer extends EntityRenderer<EntityDanmaku, EntityDanmakuRenderer.DanmakuRenderState> {
+    private static final Identifier DANMAKU_TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/entity/danmaku.png");
+    private static final RenderType RENDER_TYPE = RenderTypes.entityTranslucent(DANMAKU_TEXTURE);
+
+    public static class DanmakuRenderState extends EntityRenderState {
+        public int colorOrdinal;
+        public int typeOrdinal;
+        public float size;
+    }
 
     public EntityDanmakuRenderer(EntityRendererProvider.Context renderManager) {
         super(renderManager);
+    }
+
+    @Override
+    public DanmakuRenderState createRenderState() {
+        return new DanmakuRenderState();
+    }
+
+    @Override
+    public void extractRenderState(EntityDanmaku entity, DanmakuRenderState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.colorOrdinal = entity.getColor().ordinal();
+        state.typeOrdinal = entity.getDanmakuType().ordinal();
+        state.size = (float) entity.getDanmakuType().getSize();
     }
 
     private static void vertex(VertexConsumer bufferIn, Matrix4f pose, Matrix3f normal, double x, double y, double texU, double texV, int packedLight) {
@@ -30,37 +52,35 @@ public class EntityDanmakuRenderer extends EntityRenderer<EntityDanmaku> {
     }
 
     @Override
-    public void render(EntityDanmaku entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource bufferIn, int packedLightIn) {
-        // 获取相关数据
-        DanmakuColor color = entity.getColor();
-        DanmakuType type = entity.getDanmakuType();
+    public void submit(DanmakuRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
         // 材质宽度
         int width = 416;
         // 材质长度
         int length = 128;
 
         // 依据类型颜色开始定位材质位置（材质块都是 32 * 32 大小）
-        double startU = 32 * color.ordinal();
-        double startV = 32 * type.ordinal();
+        double startU = 32 * state.colorOrdinal;
+        double startV = 32 * state.typeOrdinal;
+        float size = state.size;
 
         poseStack.pushPose();
         poseStack.translate(0, 0.1, 0);
-        poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
+        poseStack.rotate(camera.orientation);
 
-        VertexConsumer buffer = bufferIn.getBuffer(RENDER_TYPE);
-        PoseStack.Pose poseStackLast = poseStack.last();
-        Matrix4f pose = poseStackLast.pose();
-        Matrix3f normal = poseStackLast.normal();
-
-        vertex(buffer, pose, normal, -type.getSize(), type.getSize(), (startU + 0) / width, (startV + 0) / length, packedLightIn);
-        vertex(buffer, pose, normal, -type.getSize(), -type.getSize(), (startU + 0) / width, (startV + 32) / length, packedLightIn);
-        vertex(buffer, pose, normal, type.getSize(), -type.getSize(), (startU + 32) / width, (startV + 32) / length, packedLightIn);
-        vertex(buffer, pose, normal, type.getSize(), type.getSize(), (startU + 32) / width, (startV + 0) / length, packedLightIn);
+        submitNodeCollector.submitCustomGeometry(poseStack, RENDER_TYPE, (pose, buffer) -> {
+            Matrix4f poseMatrix = pose.pose();
+            Matrix3f normalMatrix = pose.normal();
+            vertex(buffer, poseMatrix, normalMatrix, -size, size, (startU + 0) / width, (startV + 0) / length, state.lightCoords);
+            vertex(buffer, poseMatrix, normalMatrix, -size, -size, (startU + 0) / width, (startV + 32) / length, state.lightCoords);
+            vertex(buffer, poseMatrix, normalMatrix, size, -size, (startU + 32) / width, (startV + 32) / length, state.lightCoords);
+            vertex(buffer, poseMatrix, normalMatrix, size, size, (startU + 32) / width, (startV + 0) / length, state.lightCoords);
+        });
         poseStack.popPose();
+        super.submit(state, poseStack, submitNodeCollector, camera);
     }
 
-    @Override
-    public ResourceLocation getTextureLocation(EntityDanmaku entity) {
+
+    public Identifier getTextureLocation(DanmakuRenderState state) {
         return DANMAKU_TEXTURE;
     }
 }

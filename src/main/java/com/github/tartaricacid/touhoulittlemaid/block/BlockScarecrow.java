@@ -44,18 +44,13 @@ public class BlockScarecrow extends HorizontalDirectionalBlock {
     protected static final VoxelShape UPPER_AABB_WEST = VoxelShapeUtils.rotateHorizontal(UPPER_AABB_NORTH, Direction.WEST);
 
 
-    public BlockScarecrow() {
-        super(BlockBehaviour.Properties.of().sound(SoundType.GRASS).sound(SoundType.GRASS).strength(0.2F).noOcclusion());
+    public BlockScarecrow(BlockBehaviour.Properties properties) {
+        super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(HALF, DoubleBlockHalf.LOWER).setValue(FACING, Direction.NORTH));
     }
 
     @Override
-    protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
-        return simpleCodec(properties -> new BlockScarecrow());
-    }
-
-    @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos currentPos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos currentPos, Direction direction, BlockPos neighborPos, BlockState neighborState, net.minecraft.util.RandomSource random) {
         DoubleBlockHalf currentHalf = state.getValue(HALF);
         boolean isLower = currentHalf == DoubleBlockHalf.LOWER && direction == Direction.UP;
         boolean isUpper = currentHalf == DoubleBlockHalf.UPPER && direction == Direction.DOWN;
@@ -65,13 +60,13 @@ public class BlockScarecrow extends HorizontalDirectionalBlock {
             }
             return Blocks.AIR.defaultBlockState();
         }
-        return super.updateShape(state, direction, neighborState, level, currentPos, neighborPos);
+        return super.updateShape(state, level, ticks, currentPos, direction, neighborPos, neighborState, random);
     }
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         // 阻止创造模式破坏掉落双份物品
-        if (!level.isClientSide && player.isCreative()) {
+        if (!level.isClientSide() && player.isCreative()) {
             DoubleBlockHalf half = state.getValue(HALF);
             if (half == DoubleBlockHalf.UPPER) {
                 BlockPos belowPos = pos.below();
@@ -92,7 +87,7 @@ public class BlockScarecrow extends HorizontalDirectionalBlock {
         BlockPos clickedPos = context.getClickedPos();
         Level level = context.getLevel();
         BlockPos abovePos = clickedPos.above();
-        if (clickedPos.getY() < level.getMaxBuildHeight() - 1 && level.getBlockState(abovePos).canBeReplaced(context)) {
+        if (clickedPos.getY() < level.getMaxY() && level.getBlockState(abovePos).canBeReplaced(context)) {
             Direction horizontalDirection = context.getHorizontalDirection();
             return this.defaultBlockState().setValue(FACING, horizontalDirection).setValue(HALF, DoubleBlockHalf.LOWER);
         }
@@ -132,7 +127,7 @@ public class BlockScarecrow extends HorizontalDirectionalBlock {
         }
     }
 
-    @Override
+
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         int range = MiscConfig.SCARECROW_RANGE.get();
         tooltip.add(Component.translatable("tooltips.touhou_little_maid.scarecrow.desc", range, range).withStyle(ChatFormatting.GRAY));

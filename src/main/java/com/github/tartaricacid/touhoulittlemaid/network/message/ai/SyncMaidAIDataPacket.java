@@ -1,22 +1,16 @@
 package com.github.tartaricacid.touhoulittlemaid.network.message.ai;
 
+import com.github.tartaricacid.touhoulittlemaid.network.ClientPacketHelper;
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.site.ClientAvailableSitesSync;
-import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai.AIChatScreen;
 import com.github.tartaricacid.touhoulittlemaid.config.subconfig.AIConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitDataAttachment;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.Objects;
@@ -63,27 +57,7 @@ public record SyncMaidAIDataPacket(int entityId, CompoundTag configData, int cur
 
     public static void handle(SyncMaidAIDataPacket message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> handle(message));
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void handle(SyncMaidAIDataPacket message) {
-        ClientLevel level = Minecraft.getInstance().level;
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (level == null || player == null) {
-            Minecraft.getInstance().setScreen(null);
-            return;
-        }
-        Entity entity = level.getEntity(message.entityId);
-        if (entity instanceof EntityMaid maid) {
-            maid.getAiChatManager().readFromTag(message.configData);
-
-            AIChatScreen chatScreen = new AIChatScreen(maid);
-            chatScreen.updateTokens(message.currentTokens, message.maxTokens);
-            Minecraft.getInstance().setScreen(chatScreen);
-        } else {
-            Minecraft.getInstance().setScreen(null);
+            context.enqueueWork(() -> ClientPacketHelper.handleClient("com.github.tartaricacid.touhoulittlemaid.client.network.ClientPacketHandlers", "handleSyncMaidAIData", message));
         }
     }
 }

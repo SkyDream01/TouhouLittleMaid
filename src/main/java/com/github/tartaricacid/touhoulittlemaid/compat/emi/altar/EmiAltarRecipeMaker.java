@@ -12,7 +12,7 @@ import java.util.List;
 
 public final class EmiAltarRecipeMaker {
     public static void registerAltarRecipes(EmiRegistry registry) {
-        List<AltarRecipe> allRecipesFor = registry.getRecipeManager().getAllRecipesFor(InitRecipes.ALTAR_CRAFTING.get()).stream().map(RecipeHolder::value).toList();
+        List<AltarRecipe> allRecipesFor = registry.getServer().getRecipeManager().getAllRecipesFor(InitRecipes.ALTAR_CRAFTING.get()).stream().map(RecipeHolder::value).toList();
         JERIUtil.recipeWarp(allRecipesFor, (recipeId, inputs, output, powerCost, langKey) -> {
             List<EmiIngredient> inputs1 = inputs.stream()
                     .filter(it -> !it.isEmpty())

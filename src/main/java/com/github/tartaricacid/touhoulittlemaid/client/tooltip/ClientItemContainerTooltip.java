@@ -3,13 +3,13 @@ package com.github.tartaricacid.touhoulittlemaid.client.tooltip;
 import com.github.tartaricacid.touhoulittlemaid.inventory.tooltip.ItemContainerTooltip;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
 
 import javax.annotation.Nullable;
 
@@ -31,7 +31,7 @@ public class ClientItemContainerTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public int getHeight() {
+    public int getHeight(Font font) {
         if (emptyTip != null) {
             return 10;
         }
@@ -47,15 +47,15 @@ public class ClientItemContainerTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void renderImage(Font font, int pX, int pY, GuiGraphics guiGraphics) {
+    public void extractImage(Font font, int pX, int pY, int pW, int pH, GuiGraphicsExtractor GuiGraphicsExtractor) {
         if (emptyTip != null) {
-            guiGraphics.drawString(font, emptyTip, pX, pY, ChatFormatting.GRAY.getColor());
+            GuiGraphicsExtractor.text(font, emptyTip, pX, pY, 0xFFAAAAAA);
         } else {
             int i = 0;
             for (ItemStack stack : this.items) {
                 int xOffset = pX + i * 20;
-                guiGraphics.renderFakeItem(stack, xOffset, pY);
-                guiGraphics.renderItemDecorations(font, stack, xOffset, pY);
+                GuiGraphicsExtractor.fakeItem(stack, xOffset, pY);
+                GuiGraphicsExtractor.itemDecorations(font, stack, xOffset, pY);
                 i++;
             }
         }

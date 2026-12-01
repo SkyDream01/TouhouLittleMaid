@@ -10,14 +10,11 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.builder.ILoopType
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.event.predicate.AnimationEvent;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.ILocationModel;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 
-@OnlyIn(Dist.CLIENT)
 public class GunClientUtil {
     public static boolean onHoldGun(IMaid maid, @Nullable ModelRendererWrapper armLeft, @Nullable ModelRendererWrapper armRight) {
         return TacCompat.onHoldGun(maid, armLeft, armRight)
@@ -32,7 +29,7 @@ public class GunClientUtil {
         }
     }
 
-    public static void renderBackGun(PoseStack matrixStack, MultiBufferSource bufferIn, int packedLightIn, ItemStack stack, IMaid maid) {
+    public static void renderBackGun(PoseStack matrixStack, SubmitNodeCollector bufferIn, int packedLightIn, ItemStack stack, IMaid maid) {
         if (TacCompat.isGun(stack)) {
             TacCompat.renderBackGun(matrixStack, bufferIn, packedLightIn, stack, maid);
         } else if (SWarfareCompat.isGun(stack)) {
@@ -40,7 +37,7 @@ public class GunClientUtil {
         }
     }
 
-    public static void renderBackGun(ItemStack offhandItem, ILocationModel geoModel, IMaid maid, PoseStack poseStack, MultiBufferSource bufferIn, int packedLight) {
+    public static void renderBackGun(ItemStack offhandItem, ILocationModel geoModel, IMaid maid, PoseStack poseStack, SubmitNodeCollector bufferIn, int packedLight) {
         if (TacCompat.isGun(offhandItem)) {
             TacCompat.renderBackGun(offhandItem, geoModel, maid, poseStack, bufferIn, packedLight);
         } else if (SWarfareCompat.isGun(offhandItem)) {

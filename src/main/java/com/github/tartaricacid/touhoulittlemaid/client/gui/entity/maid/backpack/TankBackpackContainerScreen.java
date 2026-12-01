@@ -11,30 +11,25 @@ import com.github.tartaricacid.touhoulittlemaid.util.MaidFluidRender;
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
-import org.anti_ad.mc.ipn.api.IPNButton;
-import org.anti_ad.mc.ipn.api.IPNGuiHint;
-import org.anti_ad.mc.ipn.api.IPNPlayerSideOnly;
 
-@IPNPlayerSideOnly
-@IPNGuiHint(button = IPNButton.SORT, horizontalOffset = -36, bottom = -12)
-@IPNGuiHint(button = IPNButton.SORT_COLUMNS, horizontalOffset = -24, bottom = -24)
-@IPNGuiHint(button = IPNButton.SORT_ROWS, horizontalOffset = -12, bottom = -36)
-@IPNGuiHint(button = IPNButton.SHOW_EDITOR, horizontalOffset = -5)
-@IPNGuiHint(button = IPNButton.SETTINGS, horizontalOffset = -5)
+// @IPNPlayerSideOnly
+// @IPNGuiHint(button = IPNButton.SORT, horizontalOffset = -36, bottom = -12)
+// @IPNGuiHint(button = IPNButton.SORT_COLUMNS, horizontalOffset = -24, bottom = -24)
+// @IPNGuiHint(button = IPNButton.SORT_ROWS, horizontalOffset = -12, bottom = -36)
+// @IPNGuiHint(button = IPNButton.SHOW_EDITOR, horizontalOffset = -5)
+// @IPNGuiHint(button = IPNButton.SETTINGS, horizontalOffset = -5)
 public class TankBackpackContainerScreen extends AbstractMaidContainerGui<TankBackpackContainer> implements IBackpackContainerScreen {
-    private static final ResourceLocation BACKPACK = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_tank.png");
+    private static final Identifier BACKPACK = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_tank.png");
     private final EntityMaid maid;
 
     public TankBackpackContainerScreen(TankBackpackContainer container, Inventory inv, Component titleIn) {
         super(container, inv, titleIn);
-        this.imageHeight = 256;
-        this.imageWidth = 256;
         this.maid = menu.getMaid();
     }
 
@@ -50,17 +45,12 @@ public class TankBackpackContainerScreen extends AbstractMaidContainerGui<TankBa
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTicks, int x, int y) {
+    protected void renderBg(GuiGraphicsExtractor graphics, float partialTicks, int x, int y) {
         super.renderBg(graphics, partialTicks, x, y);
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0, BACKPACK);
-        graphics.blit(BACKPACK, leftPos + 85, topPos + 36, 0, 0, 165, 128);
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, BACKPACK, leftPos + 85, topPos + 36, 0, 0, 165, 128, 256, 256);
 
-        RenderSystem.enableBlend();
         MaidFluidRender.drawFluid(graphics, leftPos + 200, topPos + 108, 29, 50, maid.getBackpackFluid(), this.menu.getFluidCount(), TankBackpackData.CAPACITY);
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.disableBlend();
-        graphics.blit(BACKPACK, leftPos + 197, topPos + 104, 165, 0, 34, 50);
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, BACKPACK, leftPos + 197, topPos + 104, 165, 0, 34, 50, 256, 256);
 
         boolean xInRange = leftPos + 196 <= x && x <= leftPos + 196 + 29;
         boolean yInRange = topPos + 108 <= y && y <= topPos + 108 + 50;
@@ -70,7 +60,7 @@ public class TankBackpackContainerScreen extends AbstractMaidContainerGui<TankBa
                     this.menu.getFluidCount()).withStyle(ChatFormatting.GRAY);
             MutableComponent capacityInfo = Component.translatable("tooltips.touhou_little_maid.tank_backpack.capacity", TankBackpackData.CAPACITY)
                     .withStyle(ChatFormatting.GRAY);
-            graphics.renderComponentTooltip(font, Lists.newArrayList(fluidInfo, capacityInfo), x, y);
+            graphics.setComponentTooltipForNextFrame(font, Lists.newArrayList(fluidInfo, capacityInfo), x, y);
         }
     }
 }

@@ -7,7 +7,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitCapabilities;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -16,11 +16,9 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.SlotItemHandler;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -30,9 +28,9 @@ import static net.minecraft.world.inventory.InventoryMenu.*;
 
 public abstract class MaidMainContainer extends AbstractMaidContainer {
     protected static final int PLAYER_INVENTORY_SIZE = 36;
-    protected static final ResourceLocation EMPTY_MAINHAND_SLOT = ResourceLocation.parse("item/empty_slot_sword");
-    protected static final ResourceLocation EMPTY_BACK_SHOW_SLOT = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "slot/empty_back_show_slot");
-    protected static final ResourceLocation[] TEXTURE_EMPTY_SLOTS = new ResourceLocation[]{EMPTY_ARMOR_SLOT_BOOTS, EMPTY_ARMOR_SLOT_LEGGINGS, EMPTY_ARMOR_SLOT_CHESTPLATE, EMPTY_ARMOR_SLOT_HELMET};
+    protected static final Identifier EMPTY_MAINHAND_SLOT = Identifier.withDefaultNamespace("container/slot/sword");
+    protected static final Identifier EMPTY_BACK_SHOW_SLOT = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "slot/empty_back_show_slot");
+    protected static final Identifier[] TEXTURE_EMPTY_SLOTS = new Identifier[]{EMPTY_ARMOR_SLOT_BOOTS, EMPTY_ARMOR_SLOT_LEGGINGS, EMPTY_ARMOR_SLOT_CHESTPLATE, EMPTY_ARMOR_SLOT_HELMET};
     protected static final EquipmentSlot[] SLOT_IDS = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     public MaidMainContainer(MenuType<?> type, int id, Inventory inventory, int entityId) {
@@ -52,16 +50,14 @@ public abstract class MaidMainContainer extends AbstractMaidContainer {
         }
         addSlot(new SlotItemHandler(handler, 0, 87, 77) {
             @Override
-            @OnlyIn(Dist.CLIENT)
-            public Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-                return Pair.of(BLOCK_ATLAS, EMPTY_MAINHAND_SLOT);
+            public Identifier getNoItemIcon() {
+                return EMPTY_MAINHAND_SLOT;
             }
         });
         addSlot(new SlotItemHandler(handler, 1, 121, 77) {
             @Override
-            @OnlyIn(Dist.CLIENT)
-            public Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-                return Pair.of(BLOCK_ATLAS, EMPTY_ARMOR_SLOT_SHIELD);
+            public Identifier getNoItemIcon() {
+                return EMPTY_ARMOR_SLOT_SHIELD;
             }
         });
     }
@@ -92,9 +88,8 @@ public abstract class MaidMainContainer extends AbstractMaidContainer {
                         }
 
                         @Override
-                        @OnlyIn(Dist.CLIENT)
-                        public Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-                            return Pair.of(BLOCK_ATLAS, TEXTURE_EMPTY_SLOTS[equipmentSlot.getIndex()]);
+                        public Identifier getNoItemIcon() {
+                            return TEXTURE_EMPTY_SLOTS[equipmentSlot.getIndex()];
                         }
                     });
                 }
@@ -105,15 +100,16 @@ public abstract class MaidMainContainer extends AbstractMaidContainer {
     protected void addMainDefaultInv() {
         // 默认背包
         for (int i = 0; i < 6; i++) {
-            addSlot(new BackpackSlot(maid, i, 143 + 18 * i, 37));
-            // 最后一格给予特殊图标
             if (i == 5) {
+                // 最后一格给予特殊图标
                 addSlot(new BackpackSlot(maid, i, 143 + 18 * i, 37) {
                     @Override
-                    public Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-                        return Pair.of(BLOCK_ATLAS, EMPTY_BACK_SHOW_SLOT);
+                    public Identifier getNoItemIcon() {
+                        return EMPTY_BACK_SHOW_SLOT;
                     }
                 });
+            } else {
+                addSlot(new BackpackSlot(maid, i, 143 + 18 * i, 37));
             }
         }
     }
@@ -155,13 +151,13 @@ public abstract class MaidMainContainer extends AbstractMaidContainer {
             // 用来修正护甲值不变化的问题
             if (PLAYER_INVENTORY_SIZE <= index && index < PLAYER_INVENTORY_SIZE + 4) {
                 EquipmentSlot equipmentSlot = SLOT_IDS[index - PLAYER_INVENTORY_SIZE];
-                maid.setLastArmorItem(equipmentSlot, stack1);
+                // maid.setLastArmorItem(...); // Removed in 26.2
             }
             // 还有主副手
             if (PLAYER_INVENTORY_SIZE + 4 <= index && index < PLAYER_INVENTORY_SIZE + 6) {
                 int slotIndex = index - PLAYER_INVENTORY_SIZE - 4;
                 EquipmentSlot equipmentSlot = slotIndex == 0 ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
-                maid.setLastHandItem(equipmentSlot, stack1);
+                // maid.setLastHandItem(...); // Removed in 26.2
             }
         }
         return stack1;
@@ -177,7 +173,7 @@ public abstract class MaidMainContainer extends AbstractMaidContainer {
 
         @Override
         public void onShiftTakeoff(@Nullable Player player, ItemStack stack) {
-            if (!maid.level.isClientSide && !stack.isEmpty()) {
+            if (!maid.level.isClientSide() && !stack.isEmpty()) {
                 NeoForge.EVENT_BUS.post(new MaidBackpackChangeEvent.TakeOff(maid, stack));
             }
         }
@@ -191,7 +187,7 @@ public abstract class MaidMainContainer extends AbstractMaidContainer {
         @Override
         public void setByPlayer(ItemStack stack) {
             super.setByPlayer(stack);
-            if (!maid.level.isClientSide && !stack.isEmpty()) {
+            if (!maid.level.isClientSide() && !stack.isEmpty()) {
                 NeoForge.EVENT_BUS.post(new MaidBackpackChangeEvent.PutOn(maid, stack));
             }
         }

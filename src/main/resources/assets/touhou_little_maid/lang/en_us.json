@@ -699,6 +699,8 @@
   "commands.touhou_little_maid.maid.not_maid": "The target entity is not a maid",
   "commands.touhou_little_maid.maid.no_ai.success": "Successfully set the maid's no AI to %s",
   "commands.touhou_little_maid.maid.xp.success": "Successfully set the maid's XP to %s",
+  "commands.touhou_little_maid.maid.owner.info": "Maid UUID: %s; tamed: %s; owner UUID: %s; owner currently online: %s",
+  "commands.touhou_little_maid.maid.owner.success": "Set maid %s's owner to player UUID %s",
   "argument.touhou_little_maid.handle_type.invalid": "Handle type is invalid",
   "debug.touhou_little_maid.enable.true": "Touhou Little Maid Debugging is enabled",
   "debug.touhou_little_maid.enable.false": "Touhou Little Maid Debugging is disabled",
@@ -1171,4 +1173,6 @@
   "patchouli.touhou_little_maid.book.entries.overview.vanilla_change.pages.1.text": "We also changed the textures of Experience Orbs, Bottle 'O Enchanting, and Totem of Undying. $(br2)These can all be turned off in the configuration file.",
   "patchouli.touhou_little_maid.book.entries.overview.favorability.name": "Favorability",
   "patchouli.touhou_little_maid.book.entries.overview.favorability.pages.0.text": "Higher favorability will increase the maid's health and attack.$(br2)improving maid favorability:$(li)When the maid is in idle schedule, she will play with the keyboard, computer, bookshelf or gomoku.$(li)Maid sleeping.$(br2)Reducing maid favorability:$(li)Death of the maid."
+,
+  "message.touhou_little_maid.mental_control_immune": "Don't underestimate the bond between me and Inugami!"
 }

@@ -10,7 +10,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.ai.LLMSiteButt
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button.FlatColorButton;
 import com.github.tartaricacid.touhoulittlemaid.util.Rectangle;
 import com.google.common.collect.Lists;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -88,8 +88,8 @@ public class AIChatSettingsLLMSiteScreen extends AIChatSettingsHubScreen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         this.renderListScrollbar(graphics, this.state.llmSites.size(), this.getVisibleListCount(ROW_HEIGHT));
         this.renderInsufficientPermissions(graphics);
     }
@@ -100,7 +100,7 @@ public class AIChatSettingsLLMSiteScreen extends AIChatSettingsHubScreen {
             return;
         }
         boolean supportsReasoning = "openai".equals(site.id());
-        this.minecraft.setScreen(new LLMSiteEditorScreen(this, site, false, supportsReasoning));
+        this.minecraft.setScreenAndShow(new LLMSiteEditorScreen(this, site, false, supportsReasoning));
     }
 
     public void openNewLLMSiteEditor(LLMApiType apiType) {
@@ -108,7 +108,7 @@ public class AIChatSettingsLLMSiteScreen extends AIChatSettingsHubScreen {
         if (!(site instanceof LLMOpenAISite) || this.minecraft == null) {
             return;
         }
-        this.minecraft.setScreen(new LLMSiteEditorScreen(this, site, true));
+        this.minecraft.setScreenAndShow(new LLMSiteEditorScreen(this, site, true));
     }
 
     public boolean hasLLMSite(String siteId) {

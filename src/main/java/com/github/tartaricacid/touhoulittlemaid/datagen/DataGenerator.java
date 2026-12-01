@@ -13,21 +13,20 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
 import java.util.List;
 import java.util.Set;
 
-@EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID, value = Dist.CLIENT)
 public class DataGenerator {
     @SubscribeEvent
     public static void gatherData(GatherDataEvent event) {
         var generator = event.getGenerator();
         var registries = event.getLookupProvider();
         var vanillaPack = generator.getVanillaPack(true);
-        var existingFileHelper = event.getExistingFileHelper();
         var pack = generator.getPackOutput();
 
         // Advancements
-        generator.addProvider(event.includeServer(), new AdvancementDataGen(pack, registries, existingFileHelper));
+        event.addProvider(new AdvancementDataGen(pack, registries));
 
         // Loot Tables
-        generator.addProvider(event.includeServer(), new LootTableProvider(pack, Set.of(),
+        event.addProvider(new LootTableProvider(pack, Set.of(),
                 List.of(
                         new LootTableProvider.SubProviderEntry(LootTableGenerator.ChestLootTables::new, LootContextParamSets.CHEST),
                         new LootTableProvider.SubProviderEntry(LootTableGenerator.AdvancementLootTables::new, LootContextParamSets.ADVANCEMENT_REWARD),
@@ -45,19 +44,19 @@ public class DataGenerator {
 
         // Tags
         var blockTagsProvider = vanillaPack
-                .addProvider(packOutput -> new TagBlock(packOutput, registries, TouhouLittleMaid.MOD_ID, existingFileHelper));
+                .addProvider(packOutput -> new TagBlock(packOutput, registries, TouhouLittleMaid.MOD_ID));
         vanillaPack.addProvider(
-                packOutput -> new TagItem(packOutput, registries, blockTagsProvider.contentsGetter(), TouhouLittleMaid.MOD_ID, existingFileHelper));
-        generator.addProvider(event.includeServer(), new TagDamage(pack, event.getLookupProvider(), event.getExistingFileHelper()));
-        generator.addProvider(event.includeServer(), new TagEntity(pack, event.getLookupProvider(), event.getExistingFileHelper()));
-        generator.addProvider(event.includeServer(), new TagRecipeSerializer(pack, event.getLookupProvider(), event.getExistingFileHelper()));
-        generator.addProvider(event.includeServer(), new TagPaintingVariant(pack, event.getLookupProvider(), event.getExistingFileHelper()));
+                packOutput -> new TagItem(packOutput, registries, blockTagsProvider.contentsGetter(), TouhouLittleMaid.MOD_ID));
+        event.addProvider(new TagDamage(pack, event.getLookupProvider()));
+        event.addProvider(new TagEntity(pack, event.getLookupProvider()));
+        event.addProvider(new TagRecipeSerializer(pack, event.getLookupProvider()));
+        event.addProvider(new TagPaintingVariant(pack, event.getLookupProvider()));
 
         // Registry Based Stuff
         DatapackBuiltinEntriesProvider datapackProvider = new RegistryDataGenerator(pack, event.getLookupProvider());
-        generator.addProvider(event.includeServer(), datapackProvider);
+        event.addProvider(datapackProvider);
 
-        generator.addProvider(event.includeClient(), new ItemModelGenerator(pack, existingFileHelper));
-        generator.addProvider(event.includeServer(), new DataMapGenerator(pack, registries));
+        event.addProvider(new ItemModelGenerator(pack));
+        event.addProvider(new DataMapGenerator(pack, registries));
     }
 }

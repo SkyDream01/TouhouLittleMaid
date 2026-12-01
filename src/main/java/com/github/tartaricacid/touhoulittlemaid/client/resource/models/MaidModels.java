@@ -7,18 +7,16 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.MaidModelIn
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import net.minecraft.world.entity.Mob;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
-@OnlyIn(Dist.CLIENT)
 public final class MaidModels {
     private static final String JSON_FILE_NAME = "maid_model.json";
     private static MaidModels INSTANCE;
     private final List<CustomModelPack<MaidModelInfo>> packList;
-    private final HashMap<String, BedrockModel<Mob>> idModelMap;
+    private final HashMap<String, BedrockModel<LivingEntityRenderState>> idModelMap;
     private final HashMap<String, MaidModelInfo> idInfoMap;
     private final HashMap<String, List<Object>> idAnimationMap;
     private final HashMap<String, ModelData> easterEggNormalTagModelMap;
@@ -66,7 +64,7 @@ public final class MaidModels {
         CacheIconManager.addMaidPack(pack);
     }
 
-    public void putModel(String modelId, BedrockModel<Mob> modelJson) {
+    public void putModel(String modelId, BedrockModel<LivingEntityRenderState> modelJson) {
         this.idModelMap.put(modelId, modelJson);
     }
 
@@ -78,7 +76,7 @@ public final class MaidModels {
         this.idAnimationMap.put(modelId, animationJs);
     }
 
-    public Optional<BedrockModel<Mob>> getModel(String modelId) {
+    public Optional<BedrockModel<LivingEntityRenderState>> getModel(String modelId) {
         return Optional.ofNullable(idModelMap.get(modelId));
     }
 
@@ -140,22 +138,22 @@ public final class MaidModels {
     }
 
     public static class ModelData {
-        private BedrockModel<Mob> model;
+        private BedrockModel<LivingEntityRenderState> model;
         private MaidModelInfo info;
         private List<Object> animations;
 
-        public ModelData(@Nullable BedrockModel<Mob> model, MaidModelInfo info, @Nullable List<Object> animations) {
+        public ModelData(@Nullable BedrockModel<LivingEntityRenderState> model, MaidModelInfo info, @Nullable List<Object> animations) {
             this.model = model;
             this.info = info;
             this.animations = animations;
         }
 
         @Nullable
-        public BedrockModel<Mob> getModel() {
+        public BedrockModel<LivingEntityRenderState> getModel() {
             return model;
         }
 
-        public void setModel(@Nullable BedrockModel<Mob> model) {
+        public void setModel(@Nullable BedrockModel<LivingEntityRenderState> model) {
             this.model = model;
         }
 

@@ -2,13 +2,17 @@ package com.github.tartaricacid.touhoulittlemaid.entity.backpack.data;
 
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import net.minecraft.core.RegistryAccess;
+import com.mojang.serialization.DataResult;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
@@ -67,11 +71,16 @@ public class FurnaceBackpackData extends SimpleContainer implements IBackpackDat
 
     @Override
     public void load(CompoundTag tag, EntityMaid maid) {
-        this.litTime = tag.getInt("BurnTime");
-        this.cookingProgress = tag.getInt("CookTime");
-        this.cookingTotalTime = tag.getInt("CookTimeTotal");
+        this.litTime = tag.getIntOr("BurnTime", 0);
+        this.cookingProgress = tag.getIntOr("CookTime", 0);
+        this.cookingTotalTime = tag.getIntOr("CookTimeTotal", 0);
         this.litDuration = this.getBurnDuration(this.getItem(FUEL_INDEX));
-        this.fromTag(tag.getList("Items", Tag.TAG_COMPOUND), this.level.registryAccess());
+        ListTag itemsList = tag.getListOrEmpty("Items");
+        for (int i = 0; i < itemsList.size() && i < this.getContainerSize(); i++) {
+            Tag itemTag = itemsList.get(i);
+            DataResult<ItemStack> result = ItemStack.OPTIONAL_CODEC.decode(NbtOps.INSTANCE, itemTag).map(p -> p.getFirst());
+            this.setItem(i, result.result().orElse(ItemStack.EMPTY));
+        }
     }
 
     @Override
@@ -79,12 +88,20 @@ public class FurnaceBackpackData extends SimpleContainer implements IBackpackDat
         tag.putInt("BurnTime", this.litTime);
         tag.putInt("CookTime", this.cookingProgress);
         tag.putInt("CookTimeTotal", this.cookingTotalTime);
-        tag.put("Items", this.createTag(this.level.registryAccess()));
+        ListTag itemsList = new ListTag();
+        for (int i = 0; i < this.getContainerSize(); i++) {
+            ItemStack stack = this.getItem(i);
+            Tag itemTag = ItemStack.OPTIONAL_CODEC.encodeStart(NbtOps.INSTANCE, stack).result().orElse(null);
+            if (itemTag != null) {
+                itemsList.add(itemTag);
+            }
+        }
+        tag.put("Items", itemsList);
     }
 
     @Override
     public void serverTick(EntityMaid maid) {
-        Level level = maid.level();
+        ServerLevel level = (ServerLevel) maid.level;
         // 如果是燃烧状态，继续燃烧
         if (this.isLit()) {
             --this.litTime;
@@ -103,26 +120,22 @@ public class FurnaceBackpackData extends SimpleContainer implements IBackpackDat
 
             int maxStackSize = this.getMaxStackSize();
             // 没有燃烧，但是可以燃！
-            if (!this.isLit() && this.canBurn(level.registryAccess(), recipe, this, maxStackSize)) {
+            if (!this.isLit() && this.canBurn(recipe, this, maxStackSize)) {
                 this.litTime = this.getBurnDuration(fuelItem);
                 this.litDuration = this.litTime;
                 // 如果此时点燃了
                 if (this.isLit()) {
                     // 如果燃料有残留物，比如熔岩桶燃烧后残留一个桶
-                    if (fuelItem.hasCraftingRemainingItem()) {
-                        this.setItem(FUEL_INDEX, fuelItem.getCraftingRemainingItem());
-                    } else if (fuelNotEmpty) {
-                        // 普通燃料减一
-                        fuelItem.shrink(1);
-                        if (fuelItem.isEmpty()) {
-                            this.setItem(FUEL_INDEX, fuelItem.getCraftingRemainingItem());
-                        }
+                    ItemStackTemplate remainder = fuelItem.getCraftingRemainder();
+                    fuelItem.shrink(1);
+                    if (fuelItem.isEmpty()) {
+                        this.setItem(FUEL_INDEX, remainder != null ? remainder.create() : ItemStack.EMPTY);
                     }
                 }
             }
 
             // 点燃了，而且也能燃！
-            if (this.isLit() && this.canBurn(level.registryAccess(), recipe, this, maxStackSize)) {
+            if (this.isLit() && this.canBurn(recipe, this, maxStackSize)) {
                 // 各种进度增加
                 ++this.cookingProgress;
                 // 如果进度满了，重置，并给出产物
@@ -130,8 +143,8 @@ public class FurnaceBackpackData extends SimpleContainer implements IBackpackDat
                     this.cookingProgress = 0;
                     this.cookingTotalTime = getTotalCookTime(level);
                     // 如果烧制成功，把经验给女仆
-                    if (this.burn(level.registryAccess(), recipe, this, maxStackSize)) {
-                        int exp = this.createExperience(recipe.getExperience());
+                    if (this.burn(recipe, this, maxStackSize)) {
+                        int exp = this.createExperience(recipe.experience());
                         maid.setExperience(maid.getExperience() + exp);
                     }
                 }
@@ -151,7 +164,7 @@ public class FurnaceBackpackData extends SimpleContainer implements IBackpackDat
         boolean isSameItem = !stack.isEmpty() && ItemStack.isSameItemSameComponents(slotItem, stack);
         super.setItem(index, stack);
         if (index == 0 && !isSameItem) {
-            this.cookingTotalTime = getTotalCookTime(this.level);
+            this.cookingTotalTime = getTotalCookTime((ServerLevel) this.level);
             this.cookingProgress = 0;
         }
     }
@@ -173,15 +186,24 @@ public class FurnaceBackpackData extends SimpleContainer implements IBackpackDat
         if (fuel.isEmpty()) {
             return 0;
         } else {
-            return fuel.getBurnTime(RecipeType.SMELTING);
+            if (!(this.level instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
+            return 0;
+        }
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(serverLevel)
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, fuel)
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.EMPTY);
+        var context = new net.minecraft.world.level.storage.loot.LootContext.Builder(params).create(java.util.Optional.empty());
+        return net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt.getFromItem(
+                fuel, net.minecraft.core.component.DataComponents.COOKING_FUEL,
+                net.minecraft.world.item.component.CookingFuel::burnTime, context, 0);
         }
     }
 
-    private boolean canBurn(RegistryAccess access, @Nullable SmeltingRecipe recipe, SimpleContainer container, int maxStackSize) {
+    private boolean canBurn(@Nullable SmeltingRecipe recipe, SimpleContainer container, int maxStackSize) {
         // 先检查输入物品和配方
         if (!container.getItem(INPUT_INDEX).isEmpty() && recipe != null) {
             // 先检查配方结果
-            ItemStack result = recipe.assemble(new SingleRecipeInput(this.getItem(INPUT_INDEX)), access);
+            ItemStack result = recipe.assemble(new SingleRecipeInput(this.getItem(INPUT_INDEX)));
             // 没结果，不能燃烧
             if (result.isEmpty()) {
                 return false;
@@ -207,10 +229,10 @@ public class FurnaceBackpackData extends SimpleContainer implements IBackpackDat
         }
     }
 
-    private boolean burn(RegistryAccess access, @Nullable SmeltingRecipe recipe, SimpleContainer container, int maxStackSize) {
-        if (recipe != null && this.canBurn(access, recipe, container, maxStackSize)) {
+    private boolean burn(@Nullable SmeltingRecipe recipe, SimpleContainer container, int maxStackSize) {
+        if (recipe != null && this.canBurn(recipe, container, maxStackSize)) {
             ItemStack input = container.getItem(INPUT_INDEX);
-            ItemStack result = recipe.assemble(new SingleRecipeInput(this.getItem(INPUT_INDEX)), access);
+            ItemStack result = recipe.assemble(new SingleRecipeInput(this.getItem(INPUT_INDEX)));
             ItemStack output = container.getItem(OUTPUT_INDEX);
             // 如果输出栏为空
             if (output.isEmpty()) {
@@ -231,8 +253,8 @@ public class FurnaceBackpackData extends SimpleContainer implements IBackpackDat
         }
     }
 
-    private int getTotalCookTime(Level level) {
+    private int getTotalCookTime(ServerLevel level) {
         return quickCheck.getRecipeFor(new SingleRecipeInput(this.getItem(INPUT_INDEX)), level).map(recipeHolder ->
-                recipeHolder.value().getCookingTime()).orElse(200);
+                recipeHolder.value().cookingTime()).orElse(200);
     }
 }

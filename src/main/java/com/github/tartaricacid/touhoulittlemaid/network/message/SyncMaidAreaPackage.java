@@ -1,13 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.network.message;
 
-import com.github.tartaricacid.touhoulittlemaid.client.event.MaidAreaRenderEvent;
+import com.github.tartaricacid.touhoulittlemaid.network.ClientPacketHelper;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.SchedulePos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,13 +23,8 @@ public record SyncMaidAreaPackage(int id, SchedulePos schedulePos) implements Cu
 
     public static void handle(SyncMaidAreaPackage message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> writePos(message));
+            context.enqueueWork(() -> ClientPacketHelper.handleClient("com.github.tartaricacid.touhoulittlemaid.client.network.ClientPacketHandlers", "handleSyncMaidArea", message));
         }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void writePos(SyncMaidAreaPackage message) {
-        MaidAreaRenderEvent.addSchedulePos(message.id, message.schedulePos);
     }
 
     @Override

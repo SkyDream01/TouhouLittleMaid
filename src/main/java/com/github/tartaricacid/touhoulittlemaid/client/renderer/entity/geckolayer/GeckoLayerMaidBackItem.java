@@ -2,9 +2,10 @@ package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolay
 
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.compat.carryon.RenderFixer;
-import com.github.tartaricacid.touhoulittlemaid.compat.gun.common.GunClientUtil;
-import com.github.tartaricacid.touhoulittlemaid.compat.slashblade.SlashBladeCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.slashblade.SlashBladeRender;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.GunClientUtil;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.SlashBladeCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.SlashBladeRender;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.backpack.BackpackClientHelper;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.GeoLayerRenderer;
@@ -13,12 +14,13 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.util.RenderUtils;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TieredItem;
+
 
 public class GeckoLayerMaidBackItem<T extends Mob, R extends IGeoEntityRenderer<T>> extends GeoLayerRenderer<T, R> {
     public GeckoLayerMaidBackItem(R entityRendererIn) {
@@ -31,7 +33,7 @@ public class GeckoLayerMaidBackItem<T extends Mob, R extends IGeoEntityRenderer<
     }
 
     @Override
-    public void render(PoseStack matrixStack, MultiBufferSource buffer, int packedLight, T entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void render(PoseStack matrixStack, SubmitNodeCollector buffer, int packedLight, T entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
         IMaid maid = IMaid.convert(entity);
         if (maid == null) {
             return;
@@ -47,7 +49,7 @@ public class GeckoLayerMaidBackItem<T extends Mob, R extends IGeoEntityRenderer<
         if (entity instanceof EntityMaid entityMaid && !entityMaid.getConfigManager().isShowBackItem()) {
             return;
         }
-        if (stack.getItem() instanceof TieredItem) {
+        if (stack.has(net.minecraft.core.component.DataComponents.TOOL)) {
             matrixStack.pushPose();
 
             if (!model.backpackBones().isEmpty()) {
@@ -55,17 +57,19 @@ public class GeckoLayerMaidBackItem<T extends Mob, R extends IGeoEntityRenderer<
             }
             matrixStack.translate(0, 1, 0.25);
 
-            matrixStack.mulPose(Axis.XP.rotationDegrees(180.0F));
+            matrixStack.rotate(Axis.XP.rotationDegrees(180.0F));
             matrixStack.translate(0, 0.5, -0.25);
             if (entity instanceof EntityMaid entityMaid && entityMaid.getConfigManager().isShowBackpack()) {
-                maid.getMaidBackpackType().offsetBackpackItem(matrixStack);
+                BackpackClientHelper.offsetBackpackItem(maid.getMaidBackpackType().getId(), matrixStack);
             } else {
-                BackpackManager.getEmptyBackpack().offsetBackpackItem(matrixStack);
+                BackpackClientHelper.offsetBackpackItem(BackpackManager.getEmptyBackpack().getId(), matrixStack);
             }
             if (SlashBladeCompat.isSlashBladeItem(stack)) {
                 SlashBladeRender.renderGeckoMaidBackSlashBlade(matrixStack, buffer, packedLight, stack);
             } else {
-                Minecraft.getInstance().getItemRenderer().renderStatic(entity, stack, ItemDisplayContext.FIXED, false, matrixStack, buffer, entity.level(), packedLight, OverlayTexture.NO_OVERLAY, entity.getId());
+                ItemStackRenderState renderState = new ItemStackRenderState();
+                Minecraft.getInstance().getItemModelResolver().updateForLiving(renderState, stack, ItemDisplayContext.FIXED, entity);
+                renderState.submit(matrixStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, 0);
             }
             matrixStack.popPose();
             return;

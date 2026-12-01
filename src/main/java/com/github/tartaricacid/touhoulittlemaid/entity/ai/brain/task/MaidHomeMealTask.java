@@ -18,9 +18,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandlerModifiable;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemHandlerHelper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -41,7 +41,7 @@ public class MaidHomeMealTask extends MaidCheckRateTask {
         if (!super.checkExtraStartConditions(serverLevel, maid)) {
             return false;
         }
-        if (!maid.getFavorabilityManager().canAdd(Type.HOME_MEAL.getTypeName())) {
+        if (maid.isUsingItem() || !maid.getFavorabilityManager().canAdd(Type.HOME_MEAL.getTypeName())) {
             return false;
         }
         if (maid.getVehicle() instanceof EntitySit sit && sit.getJoyType().equals(Type.ON_HOME_MEAL.getTypeName())) {
@@ -113,7 +113,7 @@ public class MaidHomeMealTask extends MaidCheckRateTask {
             ItemStack refreshItemInHand = maid.getItemInHand(hand);
             for (IMaidMeal maidMeal : maidMeals) {
                 if (maidMeal.canMaidEat(maid, refreshItemInHand, hand)) {
-                    maid.memoryHandItemStack(handItemCopy);
+                    maid.memoryHandItemStack(handItemCopy, hand);
                     maidMeal.onMaidEat(maid, refreshItemInHand, hand);
                     if (maid.getOwner() instanceof ServerPlayer serverPlayer) {
                         InitTrigger.MAID_EVENT.get().trigger(serverPlayer, TriggerType.MAID_PICNIC_EAT);

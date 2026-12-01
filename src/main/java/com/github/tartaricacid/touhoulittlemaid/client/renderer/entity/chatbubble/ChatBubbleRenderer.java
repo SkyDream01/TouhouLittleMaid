@@ -6,7 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.IChatBubbleDat
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mojang.blaze3d.systems.RenderSystem;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.ClientHooks;
 
 public class ChatBubbleRenderer {
@@ -20,7 +20,7 @@ public class ChatBubbleRenderer {
     public void render(EntityGraphics graphics) {
         EntityMaid maid = graphics.getMaid();
         double distance = renderer.getDispatcher().distanceToSqr(maid);
-        if (!ClientHooks.isNameplateInRenderDistance(maid, distance)) {
+        if (distance > 4096.0) {
             return;
         }
 
@@ -68,13 +68,13 @@ public class ChatBubbleRenderer {
 
         int width = chatBubble.getWidth();
         int height = chatBubble.getHeight();
-        ResourceLocation texture = chatBubble.getBackgroundTexture();
+        Identifier texture = chatBubble.getBackgroundTexture();
         int bgWidth = width + 2 * offset;
         int bgHeight = height + 2 * offset;
 
         graphics.getPoseStack().pushPose();
         graphics.getPoseStack().translate(0, -y, 0);
-        RenderSystem.enableDepthTest();
+
 
         if (position == IChatBubbleRenderer.Position.LEFT) {
             graphics.blitNineSliced(texture, -marginX - bgWidth, -bgHeight, bgWidth, bgHeight, 8, 8, 48, 24, 0, 0);

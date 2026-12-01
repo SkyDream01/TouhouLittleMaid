@@ -11,14 +11,14 @@ import com.github.tartaricacid.touhoulittlemaid.network.message.SetMaidSoundIdPa
 import com.github.tartaricacid.touhoulittlemaid.util.EntityCacheUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
@@ -27,6 +27,7 @@ import java.util.concurrent.ExecutionException;
 
 import static com.github.tartaricacid.touhoulittlemaid.client.event.SpecialMaidRenderEvent.EASTER_EGG_MODEL;
 import static com.github.tartaricacid.touhoulittlemaid.util.EntityCacheUtil.clearMaidDataResidue;
+import net.minecraft.world.entity.EntitySpawnReason;
 
 public class MaidModelGui extends AbstractModelGui<EntityMaid, MaidModelInfo> {
     private static int PAGE_INDEX = 0;
@@ -38,11 +39,11 @@ public class MaidModelGui extends AbstractModelGui<EntityMaid, MaidModelInfo> {
     }
 
     @Override
-    protected void drawLeftEntity(GuiGraphics graphics, int middleX, int middleY, float mouseX, float mouseY) {
+    protected void drawLeftEntity(GuiGraphicsExtractor graphics, int middleX, int middleY, float mouseX, float mouseY) {
         float renderItemScale = CustomPackLoader.MAID_MODELS.getModelRenderItemScale(entity.getModelId());
         int centerX = (middleX - 256 / 2) / 2;
         int yOffset = (int) (45 * (renderItemScale - 1));
-        InventoryScreen.renderEntityInInventoryFollowsMouse(
+        InventoryScreen.extractEntityInInventoryFollowsMouse(
                 graphics,
                 centerX - 100,
                 middleY - 100,
@@ -56,12 +57,12 @@ public class MaidModelGui extends AbstractModelGui<EntityMaid, MaidModelInfo> {
     }
 
     @Override
-    protected void drawRightEntity(GuiGraphics graphics, int posX, int posY, MaidModelInfo modelItem) {
-        ResourceLocation cacheIconId = modelItem.getCacheIconId();
+    protected void drawRightEntity(GuiGraphicsExtractor graphics, int posX, int posY, MaidModelInfo modelItem) {
+        Identifier cacheIconId = modelItem.getCacheIconId();
         var allTextures = Minecraft.getInstance().getTextureManager().byPath;
         if (MiscConfig.MODEL_ICON_CACHE.get() && allTextures.containsKey(cacheIconId)) {
             int textureSize = 24;
-            graphics.blit(cacheIconId, posX - textureSize / 2, posY - textureSize, textureSize, textureSize, 0, 0, textureSize, textureSize, textureSize, textureSize);
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, cacheIconId, posX - textureSize / 2, posY - textureSize, 0, 0, textureSize, textureSize, textureSize, textureSize);
         } else {
             drawEntity(graphics, posX, posY, modelItem);
         }
@@ -70,17 +71,17 @@ public class MaidModelGui extends AbstractModelGui<EntityMaid, MaidModelInfo> {
     @Override
     protected void openDetailsGui(EntityMaid maid, MaidModelInfo modelInfo) {
         if (minecraft != null && modelInfo.getEasterEgg() == null) {
-            minecraft.setScreen(new MaidModelDetailsGui(maid, modelInfo));
+            minecraft.setScreenAndShow(new MaidModelDetailsGui(maid, modelInfo));
         }
     }
 
     @Override
     protected void notifyModelChange(EntityMaid maid, MaidModelInfo info) {
         if (info.getEasterEgg() == null) {
-            PacketDistributor.sendToServer(new MaidModelPackage(maid.getId(), info.getModelId()));
+            ClientPacketDistributor.sendToServer(new MaidModelPackage(maid.getId(), info.getModelId()));
             String useSoundPackId = info.getUseSoundPackId();
             if (StringUtils.isNotBlank(useSoundPackId)) {
-                PacketDistributor.sendToServer(new SetMaidSoundIdPackage(maid.getId(), useSoundPackId));
+                ClientPacketDistributor.sendToServer(new SetMaidSoundIdPackage(maid.getId(), useSoundPackId));
             }
             // 切换模型时，重置手部动作
             maid.handItemsForAnimation[0] = ItemStack.EMPTY;
@@ -127,7 +128,7 @@ public class MaidModelGui extends AbstractModelGui<EntityMaid, MaidModelInfo> {
         ROW_INDEX = rowIndex;
     }
 
-    private void drawEntity(GuiGraphics graphics, int posX, int posY, MaidModelInfo modelItem) {
+    private void drawEntity(GuiGraphicsExtractor graphics, int posX, int posY, MaidModelInfo modelItem) {
         Level world = getMinecraft().level;
         if (world == null) {
             return;
@@ -136,8 +137,10 @@ public class MaidModelGui extends AbstractModelGui<EntityMaid, MaidModelInfo> {
         EntityMaid maid;
         try {
             maid = (EntityMaid) EntityCacheUtil.ENTITY_CACHE.get(EntityMaid.TYPE, () -> {
-                Entity e = EntityMaid.TYPE.create(world);
-                return Objects.requireNonNullElseGet(e, () -> new EntityMaid(world));
+                Entity e = EntityMaid.TYPE.create(world, EntitySpawnReason.NATURAL);
+                EntityMaid result = (EntityMaid) Objects.requireNonNullElseGet(e, () -> new EntityMaid(world));
+                result.setId(-1);
+                return result;
             });
         } catch (ExecutionException | ClassCastException e) {
             e.printStackTrace();
@@ -152,7 +155,7 @@ public class MaidModelGui extends AbstractModelGui<EntityMaid, MaidModelInfo> {
         }
         // 女仆换皮肤界面需要指定 YSM 渲染为空
         maid.setIsYsmModel(false);
-        InventoryScreen.renderEntityInInventoryFollowsMouse(
+        InventoryScreen.extractEntityInInventoryFollowsMouse(
                 graphics,
                 posX - 10,
                 posY - 32,
@@ -168,7 +171,7 @@ public class MaidModelGui extends AbstractModelGui<EntityMaid, MaidModelInfo> {
     @Override
     protected void onClickCloseButton() {
         if (this.entity != null) {
-            PacketDistributor.sendToServer(new OpenMaidGuiPackage(this.entity.getId()));
+            ClientPacketDistributor.sendToServer(new OpenMaidGuiPackage(this.entity.getId()));
         }
     }
 }

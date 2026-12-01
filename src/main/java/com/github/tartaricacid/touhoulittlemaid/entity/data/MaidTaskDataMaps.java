@@ -4,9 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.api.entity.data.TaskDataKey;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,10 +54,10 @@ public final class MaidTaskDataMaps {
     public void readSaveData(CompoundTag entityTag) {
         dataMaps.clear();
         CompoundTag dataTags = readOrCreateTag(entityTag);
-        for (String key : dataTags.getAllKeys()) {
-            TaskDataKey<?> dataKey = TaskDataRegister.getValue(ResourceLocation.parse(key));
+        for (String key : dataTags.keySet()) {
+            TaskDataKey<?> dataKey = TaskDataRegister.getValue(Identifier.parse(key));
             if (dataKey != null) {
-                CompoundTag tag = dataTags.getCompound(key);
+                CompoundTag tag = dataTags.getCompoundOrEmpty(key);
                 dataMaps.put(dataKey, Optional.of(dataKey.readSaveData(tag)));
             }
         }
@@ -78,13 +76,12 @@ public final class MaidTaskDataMaps {
         return taskTags;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public void readFromServer(CompoundTag taskTags) {
         dataMaps.clear();
-        for (String key : taskTags.getAllKeys()) {
-            TaskDataKey<?> dataKey = TaskDataRegister.getValue(ResourceLocation.parse(key));
+        for (String key : taskTags.keySet()) {
+            TaskDataKey<?> dataKey = TaskDataRegister.getValue(Identifier.parse(key));
             if (dataKey != null) {
-                CompoundTag tag = taskTags.getCompound(key);
+                CompoundTag tag = taskTags.getCompoundOrEmpty(key);
                 dataMaps.put(dataKey, Optional.of(dataKey.readSyncData(tag)));
             }
         }
@@ -93,7 +90,7 @@ public final class MaidTaskDataMaps {
     @NotNull
     private CompoundTag readOrCreateTag(CompoundTag entityTag) {
         if (entityTag.contains(TAG_NAME)) {
-            return entityTag.getCompound(TAG_NAME);
+            return entityTag.getCompoundOrEmpty(TAG_NAME);
         } else {
             CompoundTag dataTags = new CompoundTag();
             entityTag.put(TAG_NAME, dataTags);

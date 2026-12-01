@@ -23,7 +23,7 @@ public class GunHurtMaidEvent {
     public void onMaidHurt(MaidHurtEvent event) {
         DamageSource source = event.getSource();
         EntityMaid maid = event.getMaid();
-        if (maid.getOwnerUUID() == null) {
+        if (maid.getOwnerReference() == null) {
             return;
         }
         if (isBulletDamage(source)) {

@@ -9,7 +9,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.neoforged.api.distmarker.Dist;
@@ -17,7 +16,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import vazkii.patchouli.common.item.ItemModBook;
+import vazkii.patchouli.api.PatchouliAPI;
 
 import java.util.Optional;
 
@@ -31,7 +30,7 @@ public class InitCreativeTabs {
             .icon(() -> InitItems.HAKUREI_GOHEI.get().getDefaultInstance())
             .displayItems((par, output) -> {
                 if (ModList.get().isLoaded("patchouli")) {
-                    output.accept(ItemModBook.forBook(MEMORIZABLE_GENSOKYO_LOCATION));
+                    output.accept(PatchouliAPI.get().getBookStack(MEMORIZABLE_GENSOKYO_LOCATION));
                 }
                 output.accept(MAID_SPAWN_EGG.get());
                 output.accept(FAIRY_SPAWN_EGG.get());
@@ -92,7 +91,7 @@ public class InitCreativeTabs {
                 output.accept(SCARECROW.get());
                 output.accept(ENTITY_ID_COPY.get());
                 output.accept(OWNER_CONVERSION_TOOL.get());
-                if (FMLEnvironment.dist == Dist.CLIENT) {
+                if (FMLEnvironment.getDist() == Dist.CLIENT) {
                     ItemEntityPlaceholder.fillItemCategory(output);
                 }
                 par.holders().lookup(Registries.ENCHANTMENT).ifPresent(reg -> {
@@ -106,7 +105,7 @@ public class InitCreativeTabs {
             .title(Component.translatable("item_group.touhou_little_maid.chair"))
             .icon(() -> InitItems.CHAIR.get().getDefaultInstance())
             .displayItems((par, output) -> {
-                if (FMLEnvironment.dist == Dist.CLIENT) {
+                if (FMLEnvironment.getDist() == Dist.CLIENT) {
                     ItemChair.fillItemCategory(output);
                 }
             }).build());
@@ -115,7 +114,7 @@ public class InitCreativeTabs {
             .title(Component.translatable("item_group.touhou_little_maid.garage_kit"))
             .icon(() -> InitItems.GARAGE_KIT.get().getDefaultInstance())
             .displayItems((par, output) -> {
-                if (FMLEnvironment.dist == Dist.CLIENT) {
+                if (FMLEnvironment.getDist() == Dist.CLIENT) {
                     BlockGarageKit.fillItemCategory(output);
                 }
             }).build());
@@ -123,7 +122,7 @@ public class InitCreativeTabs {
     private static void addEnchantmentBook(Optional<Holder.Reference<Enchantment>> holder, CreativeModeTab.Output output) {
         holder.ifPresent(ref -> {
             EnchantmentInstance instance = new EnchantmentInstance(ref, ref.value().getMaxLevel());
-            output.accept(EnchantedBookItem.createForEnchantment(instance));
+            // TODO: EnchantedBookItem removed in 26.2
         });
     }
 }

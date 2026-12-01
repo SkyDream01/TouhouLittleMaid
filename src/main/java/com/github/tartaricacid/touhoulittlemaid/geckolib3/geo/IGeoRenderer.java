@@ -1,7 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.geckolib3.geo;
 
-import com.github.tartaricacid.touhoulittlemaid.compat.embeddium.EmbeddiumCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.sodium.SodiumCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.EmbeddiumCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.SodiumCompat;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.util.Color;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.AnimatedGeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.AnimatedGeoModel;
@@ -12,10 +12,11 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.util.RenderUtils;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -39,36 +40,43 @@ public interface IGeoRenderer<T> {
     Vector3f ny = new Vector3f();
     Vector3f nz = new Vector3f();
 
-    MultiBufferSource getCurrentRTB();
+    SubmitNodeCollector getCurrentRTB();
 
-    default void setCurrentRTB(MultiBufferSource bufferSource) {
+    default void setCurrentRTB(SubmitNodeCollector bufferSource) {
     }
 
-    ResourceLocation getTextureLocation(T animatable);
+    Identifier getTextureLocation(T animatable);
 
     default void render(AnimatedGeoModel model, T animatable, float partialTick, RenderType type, PoseStack poseStack,
-                        @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, int packedLight,
+                        @Nullable SubmitNodeCollector bufferSource, @Nullable VertexConsumer buffer, int packedLight,
                         int packedOverlay, float red, float green, float blue, float alpha) {
         setCurrentRTB(bufferSource);
         renderEarly(animatable, poseStack, partialTick, bufferSource, buffer, packedLight,
                 packedOverlay, red, green, blue, alpha);
-        if (bufferSource != null) {
-            buffer = bufferSource.getBuffer(type);
-        }
         renderLate(animatable, poseStack, partialTick, bufferSource, buffer, packedLight,
                 packedOverlay, red, green, blue, alpha);
-        // 渲染所有根骨骼
-        for (AnimatedGeoBone group : model.topLevelBones()) {
-            renderRecursively(group, poseStack, buffer, packedLight, packedOverlay, red, green, blue,
-                    alpha);
+        if (bufferSource != null) {
+            var submittedBones = model.topLevelBones().stream().map(AnimatedGeoBone::copyForRender).toList();
+            bufferSource.submitCustomGeometry(poseStack, type, (pose, vertexConsumer) -> {
+                PoseStack ps = new PoseStack();
+                ps.last().set(pose);
+                for (AnimatedGeoBone group : submittedBones) {
+                    renderRecursively(group, ps, vertexConsumer, packedLight, packedOverlay, red, green, blue,
+                            alpha);
+                }
+            });
+        } else {
+            for (AnimatedGeoBone group : model.topLevelBones()) {
+                renderRecursively(group, poseStack, buffer, packedLight, packedOverlay, red, green, blue,
+                        alpha);
+            }
         }
-        // 由于此时我们至少渲染了一次，因此让我们将循环设置为重复
         setCurrentModelRenderCycle(EModelRenderCycle.REPEATED);
     }
 
     default void renderRecursively(AnimatedGeoBone bone, PoseStack poseStack, VertexConsumer buffer, int packedLight,
                                    int packedOverlay, float red, float green, float blue, float alpha) {
-        int cubePackedLight = bone.geoBone().glow() ? LightTexture.pack(15, 15) : packedLight;
+        int cubePackedLight = bone.geoBone().glow() ? LightCoordsUtil.pack(15, 15) : packedLight;
         if ((bone.getScaleX() == 0 ? 0 : 1) + (bone.getScaleY() == 0 ? 0 : 1) + (bone.getScaleZ() == 0 ? 0 : 1) < 2) {
             return;
         }
@@ -115,7 +123,7 @@ public interface IGeoRenderer<T> {
 
             int faces = mesh.faces(i);
             boolean mirrored = (faces & 0b1000000) != 0;
-            if (RenderSystem.getModelViewMatrix().m32() != 0) {
+            if (new Matrix4f().m32() != 0) {
                 Matrix3f normal = poseStack.last().normal();
                 mesh.dx(i).cross(mesh.dy(i), nz);
                 mesh.dy(i).cross(mesh.dz(i), nx);
@@ -305,7 +313,7 @@ public interface IGeoRenderer<T> {
     }
 
     default void renderEarly(T animatable, PoseStack poseStack, float partialTick,
-                             @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, int packedLight,
+                             @Nullable SubmitNodeCollector bufferSource, @Nullable VertexConsumer buffer, int packedLight,
                              int packedOverlayIn, float red, float green, float blue, float alpha) {
         if (getCurrentModelRenderCycle() == EModelRenderCycle.INITIAL) {
             float width = getWidthScale(animatable);
@@ -314,19 +322,19 @@ public interface IGeoRenderer<T> {
         }
     }
 
-    default void renderLate(T animatable, PoseStack poseStack, float partialTick, MultiBufferSource bufferSource,
+    default void renderLate(T animatable, PoseStack poseStack, float partialTick, SubmitNodeCollector bufferSource,
                             VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue,
                             float alpha) {
     }
 
     default RenderType getRenderType(T animatable, float partialTick, PoseStack poseStack,
-                                     @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, int packedLight,
-                                     ResourceLocation texture) {
-        return RenderType.entityCutoutNoCull(texture);
+                                     @Nullable SubmitNodeCollector bufferSource, @Nullable VertexConsumer buffer, int packedLight,
+                                     Identifier texture) {
+        return RenderTypes.entityCutout(texture);
     }
 
     default Color getRenderColor(T animatable, float partialTick, PoseStack poseStack,
-                                 @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, int packedLight) {
+                                 @Nullable SubmitNodeCollector bufferSource, @Nullable VertexConsumer buffer, int packedLight) {
         return Color.WHITE;
     }
 

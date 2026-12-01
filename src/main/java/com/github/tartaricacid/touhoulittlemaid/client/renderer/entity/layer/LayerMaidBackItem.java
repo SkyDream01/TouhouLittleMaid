@@ -4,23 +4,27 @@ import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.BedrockModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.EntityMaidRenderer;
 import com.github.tartaricacid.touhoulittlemaid.compat.carryon.RenderFixer;
-import com.github.tartaricacid.touhoulittlemaid.compat.gun.common.GunClientUtil;
-import com.github.tartaricacid.touhoulittlemaid.compat.slashblade.SlashBladeCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.slashblade.SlashBladeRender;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.GunClientUtil;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.SlashBladeCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.SlashBladeRender;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.backpack.BackpackClientHelper;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.state.MaidRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TieredItem;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
-public class LayerMaidBackItem extends RenderLayer<Mob, BedrockModel<Mob>> {
+
+public class LayerMaidBackItem extends RenderLayer<MaidRenderState, BedrockModel<LivingEntityRenderState>> {
     private final EntityMaidRenderer renderer;
 
     public LayerMaidBackItem(EntityMaidRenderer renderer) {
@@ -29,9 +33,10 @@ public class LayerMaidBackItem extends RenderLayer<Mob, BedrockModel<Mob>> {
     }
 
     @Override
-    public void render(PoseStack matrixStack, MultiBufferSource bufferIn, int packedLightIn, Mob mob, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void submit(PoseStack matrixStack, SubmitNodeCollector bufferIn, int packedLightIn, MaidRenderState state, float yRot, float xRot) {
+        if (!(state.entity instanceof Mob mob)) return;
         IMaid maid = IMaid.convert(mob);
-        if (maid == null) {
+        if (maid == null || renderer.getMainInfo() == null) {
             return;
         }
         ItemStack stack = maid.getBackpackShowItem();
@@ -43,20 +48,22 @@ public class LayerMaidBackItem extends RenderLayer<Mob, BedrockModel<Mob>> {
             return;
         }
 
-        if (stack.getItem() instanceof TieredItem) {
+        if (stack.has(net.minecraft.core.component.DataComponents.TOOL)) {
             matrixStack.pushPose();
-            matrixStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-            matrixStack.mulPose(Axis.XP.rotationDegrees(180.0F));
+            matrixStack.rotate(Axis.ZP.rotationDegrees(180.0F));
+            matrixStack.rotate(Axis.XP.rotationDegrees(180.0F));
             matrixStack.translate(0, 0.5, -0.25);
             if (maid instanceof EntityMaid entityMaid && entityMaid.getConfigManager().isShowBackpack()) {
-                maid.getMaidBackpackType().offsetBackpackItem(matrixStack);
+                BackpackClientHelper.offsetBackpackItem(maid.getMaidBackpackType().getId(), matrixStack);
             } else {
-                BackpackManager.getEmptyBackpack().offsetBackpackItem(matrixStack);
+                BackpackClientHelper.offsetBackpackItem(BackpackManager.getEmptyBackpack().getId(), matrixStack);
             }
             if (SlashBladeCompat.isSlashBladeItem(stack)) {
                 SlashBladeRender.renderMaidBackSlashBlade(matrixStack, bufferIn, packedLightIn, stack);
             } else {
-                Minecraft.getInstance().getItemRenderer().renderStatic(mob, stack, ItemDisplayContext.FIXED, false, matrixStack, bufferIn, mob.level(), packedLightIn, OverlayTexture.NO_OVERLAY, mob.getId());
+                ItemStackRenderState renderState = new ItemStackRenderState();
+                Minecraft.getInstance().getItemModelResolver().updateForLiving(renderState, stack, ItemDisplayContext.FIXED, mob);
+                renderState.submit(matrixStack, bufferIn, packedLightIn, OverlayTexture.NO_OVERLAY, 0);
             }
             matrixStack.popPose();
             return;

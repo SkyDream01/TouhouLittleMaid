@@ -4,13 +4,13 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.client.gui.ITooltipButton;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class CuriosButton extends Button implements ITooltipButton {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/bauble_button.png");
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/bauble_button.png");
     private final int vStart;
     private final Component tooltip;
 
@@ -25,8 +25,8 @@ public class CuriosButton extends Button implements ITooltipButton {
     }
 
     @Override
-    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-        this.renderTexture(guiGraphics, TEXTURE, this.getX(), this.getY(),
+    protected void extractContents(GuiGraphicsExtractor GuiGraphicsExtractor, int mouseX, int mouseY, float partialTicks) {
+        this.renderTexture(GuiGraphicsExtractor, TEXTURE, this.getX(), this.getY(),
                 108, this.vStart, 0, this.getWidth(), this.getHeight(),
                 256, 256);
     }
@@ -37,11 +37,11 @@ public class CuriosButton extends Button implements ITooltipButton {
     }
 
     @Override
-    public void renderTooltip(GuiGraphics graphics, Minecraft mc, int mouseX, int mouseY) {
-        graphics.renderTooltip(mc.font, this.tooltip, mouseX, mouseY);
+    public void renderTooltip(GuiGraphicsExtractor graphics, Minecraft mc, int mouseX, int mouseY) {
+        graphics.setTooltipForNextFrame(mc.font, this.tooltip, mouseX, mouseY);
     }
 
-    public void renderTexture(GuiGraphics pGuiGraphics, ResourceLocation pTexture, int pX, int pY, int uOffset,
+    public void renderTexture(GuiGraphicsExtractor pGuiGraphics, Identifier pTexture, int pX, int pY, int uOffset,
                               int vOffset, int yDiff, int pWidth, int pHeight, int pTextureWidth, int pTextureHeight) {
         int i = vOffset;
         if (!this.isActive()) {
@@ -50,7 +50,6 @@ public class CuriosButton extends Button implements ITooltipButton {
             i = vOffset + yDiff;
         }
 
-        RenderSystem.enableDepthTest();
-        pGuiGraphics.blit(pTexture, pX, pY, (float) uOffset, (float) i, pWidth, pHeight, pTextureWidth, pTextureHeight);
+        pGuiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, pTexture, pX, pY, (float) uOffset, (float) i, pWidth, pHeight, pTextureWidth, pTextureHeight);
     }
 }

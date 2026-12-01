@@ -12,14 +12,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import java.util.Set;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 
 public class TileEntityShrine extends BlockEntity {
-    public static final BlockEntityType<TileEntityShrine> TYPE = BlockEntityType.Builder.of(TileEntityShrine::new, InitBlocks.SHRINE.get()).build(null);
+    public static final BlockEntityType<TileEntityShrine> TYPE = new BlockEntityType<>(TileEntityShrine::new, Set.of(InitBlocks.SHRINE.get()));
     private static final String STORAGE_ITEM = "StorageItem";
     private final ItemStackHandler handler = new ItemStackHandler() {
         @Override
@@ -45,15 +48,15 @@ public class TileEntityShrine extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        getPersistentData().put(STORAGE_ITEM, handler.serializeNBT(pRegistries));
-        super.saveAdditional(pTag, pRegistries);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        handler.serialize(output.child(STORAGE_ITEM));
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        handler.deserializeNBT(pRegistries, getPersistentData().getCompound(STORAGE_ITEM));
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        handler.deserialize(input.childOrEmpty(STORAGE_ITEM));
     }
 
     @Override

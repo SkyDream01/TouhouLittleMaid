@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.world.backups;
 
 import com.github.tartaricacid.touhoulittlemaid.config.ServerConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.ComponentSerializerHelper;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import net.minecraft.core.BlockPos;
@@ -9,6 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -31,19 +33,17 @@ import java.util.concurrent.Executors;
 import static com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid.LOGGER;
 
 /**
- * 女仆数据备份管理器
- * <p>
- * 存储结构：
- * <pre>
+ * 女仆数据备份管理�? * <p>
+ * 存储结构�? * <pre>
  * maid_backups/
  * ├── owner_uuid/
  * │    ├── index.dat                    # 索引文件，存储所有女仆的基本信息
  * │    ├── maid_uuid/
  * │    │    ├── 2025-09-08-20-25-30.dat # 女仆数据备份文件
  * │    │    ├── 2025-09-08-20-30-30.dat
- * │    │    └── ...
+ * �?   �?   └── ...
  * │    ├── maid_uuid/
- * │    └── ...
+ * �?   └── ...
  * ├── owner_uuid/
  * └── ...
  * </pre>
@@ -72,11 +72,10 @@ public final class MaidBackupsManager {
     /**
      * 保存女仆数据备份
      *
-     * @param server 服务器实例
-     * @param maid   要备份的女仆实体
+     * @param server 服务器实�?     * @param maid   要备份的女仆实体
      */
     public static void save(@NotNull MinecraftServer server, @NotNull EntityMaid maid) {
-        UUID ownerId = maid.getOwnerUUID();
+        UUID ownerId = maid.getOwnerReference() != null ? maid.getOwnerReference().getUUID() : null;
         if (ownerId == null) {
             return;
         }
@@ -98,11 +97,10 @@ public final class MaidBackupsManager {
     }
 
     /**
-     * 获取玩家的女仆索引数据
-     */
+     * 获取玩家的女仆索引数�?     */
     public static CompoundTag getMaidIndex(ServerPlayer player) {
         UUID ownerId = player.getUUID();
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return new CompoundTag();
         }
@@ -111,7 +109,7 @@ public final class MaidBackupsManager {
             LOGGER.error("Cannot access overworld for maid index retrieval: {}", ownerId);
             return new CompoundTag();
         }
-        Path ownerFolder = overWorld.getDataStorage().dataFolder.toPath()
+        Path ownerFolder = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.DATA)
                 .resolve(BACKUPS_FOLDER_NAME)
                 .resolve(ownerId.toString());
         File indexFile = ownerFolder.resolve(INDEX_FILE_NAME).toFile();
@@ -128,7 +126,9 @@ public final class MaidBackupsManager {
             String saveFileName = generateBackupFileName();
 
             CompoundTag entityData = new CompoundTag();
-            boolean saveResult = maid.saveAsPassenger(entityData);
+            net.minecraft.world.level.storage.TagValueOutput entityOutput = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, maid.registryAccess());
+            boolean saveResult = maid.saveAsPassenger(entityOutput);
+            entityData = entityOutput.buildResult();
 
             if (!saveResult) {
                 LOGGER.warn("Failed to serialize maid data for backup: {}", maid.getStringUUID());
@@ -150,9 +150,9 @@ public final class MaidBackupsManager {
     @NotNull
     private static CompoundTag createIndexData(@NotNull EntityMaid maid) {
         CompoundTag indexData = new CompoundTag();
-        indexData.putString("Name", Component.Serializer.toJson(maid.getName(), maid.level.registryAccess()));
-        indexData.putString("Dimension", maid.level.dimension().location().toString());
-        indexData.put("Pos", NbtUtils.writeBlockPos(maid.blockPosition()));
+        indexData.putString("Name", ComponentSerializerHelper.toJson(maid.getName(), maid.level.registryAccess()));
+        indexData.putString("Dimension", maid.level.dimension().identifier().toString());
+        indexData.put("Pos", (Tag) BlockPos.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, maid.blockPosition()).result().orElse(null));
         indexData.putLong("Timestamp", System.currentTimeMillis());
         return indexData;
     }
@@ -160,13 +160,13 @@ public final class MaidBackupsManager {
     public static Map<UUID, IndexData> getMaidIndexMap(ServerPlayer player) {
         CompoundTag indexTag = getMaidIndex(player);
         Map<UUID, IndexData> map = Maps.newHashMap();
-        for (String s : indexTag.getAllKeys()) {
-            CompoundTag maidTag = indexTag.getCompound(s);
+        for (String s : indexTag.keySet()) {
+            CompoundTag maidTag = indexTag.getCompoundOrEmpty(s);
             UUID maidUuid = UUID.fromString(s);
-            Component name = Component.Serializer.fromJson(maidTag.getString("Name"), player.level.registryAccess());
-            BlockPos pos = NbtUtils.readBlockPos(maidTag, "Pos").orElse(BlockPos.ZERO);
-            String dimension = maidTag.getString("Dimension");
-            long timestamp = maidTag.getLong("Timestamp");
+            Component name = ComponentSerializerHelper.fromJson(maidTag.getStringOr("Name", ""), player.level.registryAccess());
+            BlockPos pos = maidTag.read("Pos", BlockPos.CODEC).orElse(BlockPos.ZERO);
+            String dimension = maidTag.getStringOr("Dimension", "");
+            long timestamp = maidTag.getLongOr("Timestamp", 0);
             map.put(maidUuid, new IndexData(name, pos, dimension, timestamp));
         }
         return map;
@@ -174,7 +174,7 @@ public final class MaidBackupsManager {
 
     public static List<String> getMaidBackupFiles(ServerPlayer player, UUID maidUuid) {
         List<String> backupFiles = Lists.newArrayList();
-        Path folderPath = player.serverLevel().getDataStorage().dataFolder.toPath()
+        Path folderPath = player.level().getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.DATA)
                 .resolve(BACKUPS_FOLDER_NAME)
                 .resolve(player.getUUID().toString())
                 .resolve(maidUuid.toString());
@@ -193,7 +193,7 @@ public final class MaidBackupsManager {
     }
 
     public static CompoundTag getMaidBackFile(ServerPlayer player, UUID maidUuid, String fileName) {
-        Path filePath = player.serverLevel().getDataStorage().dataFolder.toPath()
+        Path filePath = player.level().getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.DATA)
                 .resolve(BACKUPS_FOLDER_NAME)
                 .resolve(player.getUUID().toString())
                 .resolve(maidUuid.toString())
@@ -224,8 +224,7 @@ public final class MaidBackupsManager {
     }
 
     /**
-     * 执行实际的备份操作
-     */
+     * 执行实际的备份操�?     */
     private static void performBackup(@NotNull BackupData backupData) {
         try {
             // 1. 确保目录存在
@@ -283,8 +282,7 @@ public final class MaidBackupsManager {
     }
 
     /**
-     * 加载现有的索引数据
-     */
+     * 加载现有的索引数�?     */
     @NotNull
     private static CompoundTag loadExistingIndexData(@NotNull File indexFile) {
         if (!indexFile.exists()) {
@@ -343,7 +341,7 @@ public final class MaidBackupsManager {
      */
     @NotNull
     private static Path buildBackupFolderPath(@NotNull EntityMaid maid, @NotNull ServerLevel level, @NotNull UUID ownerId) {
-        return level.getDataStorage().dataFolder.toPath()
+        return level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.DATA)
                 .resolve(BACKUPS_FOLDER_NAME)
                 .resolve(ownerId.toString())
                 .resolve(maid.getStringUUID());
@@ -365,7 +363,7 @@ public final class MaidBackupsManager {
     }
 
     /**
-     * 备份数据容器类
+     * 备份数据容器
      */
     private record BackupData(
             Path saveFolder,

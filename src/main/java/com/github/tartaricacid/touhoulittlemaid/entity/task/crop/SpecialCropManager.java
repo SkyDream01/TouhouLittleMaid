@@ -3,7 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.task.crop;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.ILittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.task.ISpecialCropHandler;
-import com.github.tartaricacid.touhoulittlemaid.compat.kaleidoscope.KaleidoscopeCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.KaleidoscopeCompat;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
 import net.minecraft.world.item.Item;

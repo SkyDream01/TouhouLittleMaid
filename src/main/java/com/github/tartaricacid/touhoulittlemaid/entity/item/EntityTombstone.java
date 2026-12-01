@@ -1,8 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.Registries;
+
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.ComponentSerializerHelper;
 import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -17,19 +22,21 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemHandlerHelper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
 
 import javax.annotation.Nullable;
-import java.util.Arrays;
+
 import java.util.UUID;
 
 import static com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.canItemInsert;
 
 public class EntityTombstone extends Entity {
     public static final EntityType<EntityTombstone> TYPE = EntityType.Builder.<EntityTombstone>of(EntityTombstone::new, MobCategory.MISC)
-            .sized(0.8f, 1.2f).clientTrackingRange(10).build("tombstone");
+            .sized(0.8f, 1.2f).clientTrackingRange(10).build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("touhou_little_maid", "tombstone")));
     private static final String OWNER_ID_TAG = "OwnerId";
     private static final String TOMBSTONE_ITEMS_TAG = "TombstoneItems";
     private static final String MAID_NAME_TAG = "MaidName";
@@ -53,7 +60,7 @@ public class EntityTombstone extends Entity {
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         ItemStack itemInHand = player.getItemInHand(hand);
         Ingredient ntrItem = EntityMaid.getNtrItem();
 
@@ -73,7 +80,7 @@ public class EntityTombstone extends Entity {
                         continue;
                     }
                     // 一旦发现有物品不能插入，立即中断检查
-                    if (!player.level.isClientSide) {
+                    if (!player.level().isClientSide()) {
                         player.sendSystemMessage(Component.translatable("message.touhou_little_maid.tombstone.player_inventory_full.1"));
                         player.sendSystemMessage(Component.translatable("message.touhou_little_maid.tombstone.player_inventory_full.2"));
                     }
@@ -92,17 +99,21 @@ public class EntityTombstone extends Entity {
 
             // 所有物品处理完毕后，再销毁实体
             this.discard();
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
 
         // 其他逻辑...
-        if (!player.level.isClientSide) {
-            ItemStack stack = Arrays.stream(ntrItem.getItems()).findFirst().orElse(ItemStack.EMPTY);
+        if (!player.level().isClientSide()) {
+            ItemStack stack = ItemStack.EMPTY;
+            for (var holder : ntrItem.getValues()) {
+                stack = new ItemStack(holder.value());
+                break;
+            }
             Component displayName = stack.getDisplayName();
             player.sendSystemMessage(Component.translatable("message.touhou_little_maid.tombstone.not_yours.1"));
             player.sendSystemMessage(Component.translatable("message.touhou_little_maid.tombstone.not_yours.2").append(displayName));
         }
-        return super.interact(player, hand);
+        return super.interact(player, hand, location);
     }
 
     @Override
@@ -111,29 +122,39 @@ public class EntityTombstone extends Entity {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
-        if (tag.contains(OWNER_ID_TAG)) {
-            this.ownerId = tag.getUUID(OWNER_ID_TAG);
+    protected void readAdditionalSaveData(ValueInput input) {
+        CompoundTag tag = input.read("tombstone_data", CompoundTag.CODEC).orElse(new CompoundTag());
+        if (tag.contains(OWNER_ID_TAG + "_most") && tag.contains(OWNER_ID_TAG + "_least")) {
+            long most = tag.getLongOr(OWNER_ID_TAG + "_most", 0L);
+            long least = tag.getLongOr(OWNER_ID_TAG + "_least", 0L);
+            this.ownerId = (most != 0 || least != 0) ? new UUID(most, least) : Util.NIL_UUID;
         }
         if (tag.contains(TOMBSTONE_ITEMS_TAG)) {
-            items.deserializeNBT(this.registryAccess(), tag.getCompound(TOMBSTONE_ITEMS_TAG));
+            CompoundTag itemsTag = tag.getCompoundOrEmpty(TOMBSTONE_ITEMS_TAG);
+            var valueInput = net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, this.registryAccess(), itemsTag);
+            this.items.deserialize(valueInput);
         }
         if (tag.contains(MAID_NAME_TAG)) {
-            String nameJson = tag.getString(MAID_NAME_TAG);
-            setMaidName(Component.Serializer.fromJson(nameJson, this.registryAccess()));
+            String nameJson = tag.getStringOr(MAID_NAME_TAG, "");
+            setMaidName(ComponentSerializerHelper.fromJson(nameJson, this.registryAccess()));
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.putUUID(OWNER_ID_TAG, this.ownerId);
-        tag.put(TOMBSTONE_ITEMS_TAG, this.items.serializeNBT(this.registryAccess()));
-        tag.putString(MAID_NAME_TAG, Component.Serializer.toJson(this.getMaidName(), this.registryAccess()));
+    protected void addAdditionalSaveData(ValueOutput output) {
+        CompoundTag tag = new CompoundTag();
+        tag.putLong(OWNER_ID_TAG + "_most", this.ownerId.getMostSignificantBits());
+        tag.putLong(OWNER_ID_TAG + "_least", this.ownerId.getLeastSignificantBits());
+        var valueOutput = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, this.registryAccess());
+        this.items.serialize(valueOutput);
+        tag.put(TOMBSTONE_ITEMS_TAG, valueOutput.buildResult());
+        tag.putString(MAID_NAME_TAG, ComponentSerializerHelper.toJson(this.getMaidName(), this.registryAccess()));
+        output.store("tombstone_data", CompoundTag.CODEC, tag);
     }
 
     @Override
     public void tick() {
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide()) {
             this.checkBelowWorld();
         }
     }
@@ -144,7 +165,7 @@ public class EntityTombstone extends Entity {
     }
 
     @Override
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
         return false;
     }
 
@@ -176,7 +197,7 @@ public class EntityTombstone extends Entity {
     @Override
     public void remove(RemovalReason reason) {
         if (reason.shouldDestroy()) {
-            MaidWorldData maidWorldData = MaidWorldData.get(level);
+            MaidWorldData maidWorldData = MaidWorldData.get(this.level());
             if (maidWorldData != null) {
                 maidWorldData.removeTombstones(this);
             }

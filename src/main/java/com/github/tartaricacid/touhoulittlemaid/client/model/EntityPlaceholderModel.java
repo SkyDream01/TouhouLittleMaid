@@ -3,11 +3,9 @@ package com.github.tartaricacid.touhoulittlemaid.client.model;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.BedrockModelUtil;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockCubePerFace;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockPart;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
-public class EntityPlaceholderModel extends AbstractModel<Entity> {
+public class EntityPlaceholderModel extends AbstractModel<EntityRenderState> {
     private final BedrockPart bone;
 
     public EntityPlaceholderModel() {
@@ -17,11 +15,6 @@ public class EntityPlaceholderModel extends AbstractModel<Entity> {
     }
 
     @Override
-    public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
-        bone.render(poseStack, buffer, packedLight, packedOverlay);
+    public void setupAnim(EntityRenderState state) {
     }
 }

@@ -6,15 +6,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 public class ItemFavorabilityTool extends Item {
     private final String type;
 
-    public ItemFavorabilityTool(String type) {
-        super(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public ItemFavorabilityTool(String type, Item.Properties properties) {
+        super(properties.stacksTo(1).rarity(Rarity.EPIC));
         this.type = type;
     }
 
@@ -24,7 +25,7 @@ public class ItemFavorabilityTool extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack pStack, @Nullable Item.TooltipContext pLevel, List<Component> components, TooltipFlag pIsAdvanced) {
-        components.add(Component.translatable("tooltips.touhou_little_maid.favorability_tool." + this.type).withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack pStack, @Nullable Item.TooltipContext pLevel, TooltipDisplay display, Consumer<Component> components, TooltipFlag pIsAdvanced) {
+        components.accept(Component.translatable("tooltips.touhou_little_maid.favorability_tool." + this.type).withStyle(ChatFormatting.GRAY));
     }
 }

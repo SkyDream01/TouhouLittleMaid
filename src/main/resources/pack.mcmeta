@@ -1,6 +1,13 @@
 {
   "pack": {
     "description": "touhou little maid resources",
-    "pack_format": 34
+    "min_format": [
+      97,
+      1
+    ],
+    "max_format": [
+      121,
+      0
+    ]
   }
 }

@@ -7,6 +7,6 @@ public final class ClothConfigCompat {
     public static void openConfigScreen() {
         ConfigBuilder configBuilder = MenuIntegration.getConfigBuilder();
         configBuilder.setGlobalizedExpanded(true);
-        Minecraft.getInstance().setScreen(configBuilder.build());
+        Minecraft.getInstance().setScreenAndShow(configBuilder.build());
     }
 }

@@ -1,9 +1,10 @@
 package com.github.tartaricacid.touhoulittlemaid.client.gui.mod;
 
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineLabel;
 import net.minecraft.client.gui.components.Renderable;
@@ -41,18 +42,18 @@ public class OptifineScreen extends Screen {
         super.init();
         this.addRenderableWidget(Button.builder(Component.translatable("gui.touhou_little_maid.optifine_warning.embeddium"), b -> openUrl(embeddiumUrl)).bounds(this.width / 2 - 155, this.height * 3 / 4 - 15, 150, 20).build());
         this.addRenderableWidget(Button.builder(Component.translatable("gui.touhou_little_maid.optifine_warning.oculus"), b -> openUrl(oculusUrl)).bounds(this.width / 2 + 5, this.height * 3 / 4 - 15, 150, 20).build());
-        this.exitButton = this.addRenderableWidget(Button.builder(CommonComponents.GUI_PROCEED, (pressed) -> Minecraft.getInstance().setScreen(this.lastScreen)).bounds(this.width / 2 - 75, this.height * 3 / 4 + 25, 150, 20).build());
+        this.exitButton = this.addRenderableWidget(Button.builder(CommonComponents.GUI_PROCEED, (pressed) -> Minecraft.getInstance().setScreenAndShow(this.lastScreen)).bounds(this.width / 2 - 75, this.height * 3 / 4 + 25, 150, 20).build());
         this.exitButton.active = false;
         this.message = MultiLineLabel.create(this.font, text, this.width - 50);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTicks);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 30, 16777215);
-        this.message.renderCentered(graphics, this.width / 2, 70);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+
+        graphics.centeredText(this.font, this.title, this.width / 2, 30, 16777215);
+        this.message.visitLines(net.minecraft.client.gui.TextAlignment.CENTER, this.width / 2, 70, 9, graphics.textRenderer());
         for (Renderable renderable : this.renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTicks);
+            renderable.extractRenderState(graphics, mouseX, mouseY, partialTicks);
         }
     }
 
@@ -71,17 +72,17 @@ public class OptifineScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(this.lastScreen);
+        Minecraft.getInstance().setScreenAndShow(this.lastScreen);
     }
 
     private void openUrl(String url) {
         if (StringUtils.isNotBlank(url) && minecraft != null) {
-            minecraft.setScreen(new ConfirmLinkScreen(yes -> {
+            minecraft.setScreenAndShow(new ConfirmLinkScreen(yes -> {
                 if (yes) {
-                    Util.getPlatform().openUri(url);
+                    Blaze3D.openUri(java.net.URI.create(url));
                 }
-                minecraft.setScreen(this);
-            }, url, true));
+                minecraft.setScreenAndShow(this);
+            }, java.net.URI.create(url), true));
         }
     }
 }

@@ -2,7 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.client.animation.inner;
 
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.script.ModelRendererWrapper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 
@@ -14,16 +14,16 @@ public final class MaidExtraAnimation {
     private static final float[] FIXED_HAND_ROTATION = new float[]{0, 0, 0};
 
     public static void init() {
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/arm/extra.js"), getArmExtra());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/arm/vertical.js"), getArmVertical());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/extra.js"), getHeadExtra());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/hurt.js"), getHeadHurt());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/head/reverse_blink.js"), getHeadReverseBlink());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/leg/extra.js"), getLegExtra());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/leg/vertical.js"), getLegVertical());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/health/less_show.js"), getHealthLessShow());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/health/more_show.js"), getHealthMoreShow());
-        INNER_ANIMATION.put(ResourceLocation.parse("touhou_little_maid:animation/maid/default/health/rotation.js"), getHealthRotation());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/arm/extra.js"), getArmExtra());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/arm/vertical.js"), getArmVertical());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/extra.js"), getHeadExtra());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/hurt.js"), getHeadHurt());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/head/reverse_blink.js"), getHeadReverseBlink());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/leg/extra.js"), getLegExtra());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/leg/vertical.js"), getLegVertical());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/health/less_show.js"), getHealthLessShow());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/health/more_show.js"), getHealthMoreShow());
+        INNER_ANIMATION.put(Identifier.parse("touhou_little_maid:animation/maid/default/health/rotation.js"), getHealthRotation());
     }
 
     public static IAnimation<Mob> getArmExtra() {
@@ -33,9 +33,9 @@ public final class MaidExtraAnimation {
                 ModelRendererWrapper armLeft = modelMap.get("armLeftExtraA");
                 ModelRendererWrapper armRight = modelMap.get("armRightExtraA");
 
-                double f1 = 1.0 - Math.pow(1.0 - maid.attackAnim, 4);
+                double f1 = 1.0 - Math.pow(1.0 - maid.getSwingAnimation(1.0F), 4);
                 double f2 = Math.sin(f1 * Math.PI);
-                double f3 = Math.sin(maid.attackAnim * Math.PI) * -0.7 * 0.75;
+                double f3 = Math.sin(maid.getSwingAnimation(1.0F) * Math.PI) * -0.7 * 0.75;
 
                 float[] rotation;
                 if (armLeft != null) {
@@ -53,9 +53,9 @@ public final class MaidExtraAnimation {
                         armLeft.setRotateAngleY(0);
                         armLeft.setRotateAngleZ((float) (Math.cos(ageInTicks * 0.05) * 0.05 - 0.4));
                         // 手部攻击动画
-                        if (maid.attackAnim > 0.0 && isSwingLeftHand(maid)) {
+                        if (maid.getSwingAnimation(1.0F) > 0.0 && isSwingLeftHand(maid)) {
                             armLeft.setRotateAngleX((float) (armLeft.getRotateAngleX() - (f2 * 1.2 + f3)));
-                            armLeft.setRotateAngleZ((float) (armLeft.getRotateAngleZ() + Math.sin(maid.attackAnim * Math.PI) * -0.4));
+                            armLeft.setRotateAngleZ((float) (armLeft.getRotateAngleZ() + Math.sin(maid.getSwingAnimation(1.0F) * Math.PI) * -0.4));
                         }
                         // 使用动画
                         if (maid.isUsingItem() && maid.getUsedItemHand() == InteractionHand.OFF_HAND) {
@@ -76,9 +76,9 @@ public final class MaidExtraAnimation {
                         armRight.setRotateAngleY(0);
                         armRight.setRotateAngleZ((float) (-Math.cos(ageInTicks * 0.05) * 0.05 + 0.4));
                         // 手部攻击动画
-                        if (maid.attackAnim > 0.0 && !isSwingLeftHand(maid)) {
+                        if (maid.getSwingAnimation(1.0F) > 0.0 && !isSwingLeftHand(maid)) {
                             armRight.setRotateAngleX((float) (armRight.getRotateAngleX() - (f2 * 1.2 + f3)));
-                            armRight.setRotateAngleZ((float) (armRight.getRotateAngleZ() + Math.sin(maid.attackAnim * Math.PI) * -0.4));
+                            armRight.setRotateAngleZ((float) (armRight.getRotateAngleZ() + Math.sin(maid.getSwingAnimation(1.0F) * Math.PI) * -0.4));
                         }
                         // 使用动画
                         if (maid.isUsingItem() && maid.getUsedItemHand() == InteractionHand.MAIN_HAND) {
@@ -284,7 +284,7 @@ public final class MaidExtraAnimation {
     }
 
     private static boolean isSwingLeftHand(Mob maid) {
-        return maid.swingingArm == InteractionHand.OFF_HAND;
+        return java.util.Optional.ofNullable(maid.getCurrentSwing()).map(net.minecraft.world.entity.LivingEntity.SwingDescription::hand).orElse(InteractionHand.MAIN_HAND) == InteractionHand.OFF_HAND;
     }
 
     @Deprecated

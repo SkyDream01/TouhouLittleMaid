@@ -7,16 +7,16 @@
 - 代码、命令、报错、API 名称保持原文，不要强行翻译。
 - 提问澄清时也使用中文。
 
-Repository-specific guidance for coding agents working in `TouhouLittleMaid-1.21`.
+Repository-specific guidance for coding agents working in `TouhouLittleMaid-26.3`.
 All items below were verified against the current repository contents.
 
 ## 1) Project snapshot
 
 - Build system: **Gradle Wrapper** (`gradlew`, `gradlew.bat`)
-- Language toolchain: **Java 21** (`build.gradle`)
+- Language toolchain: **Java 25** (`build.gradle`)
 - Mod platform: **NeoForge** (`net.neoforged.moddev` plugin)
-- Packaging: `assemble` depends on `shadowJar`
-- Test dependency: **JUnit 4.13.2** (`testImplementation`)
+- Packaging: `assemble` produces the NeoForge JAR and bundles libraries with Jar-in-Jar
+- Test dependency: **JUnit 4.13.2** (`regressionTestImplementation`)
 
 ## 2) Cursor/Copilot rule files
 
@@ -44,7 +44,7 @@ Use `.bat` on Windows and non-`.bat` equivalents on macOS/Linux.
 - `./gradlew.bat runClient`
 - `./gradlew.bat runServer`
 - `./gradlew.bat runGameTestServer`
-- `./gradlew.bat runData`
+- `./gradlew.bat runData` (the legacy providers are pending migration)
 
 ### Task discovery
 
@@ -62,7 +62,7 @@ Gradle test filtering is supported via `--tests`.
 - Method wildcard:
   - `./gradlew.bat test --tests "*ExampleTest.should*"`
 
-Current state note: `src/test/java` is not present right now.
+Current state note: the standalone regression suite lives in `src/regressionTest/java` and runs through `check` or `regressionTest`.
 
 ## 4) Lint/format reality
 
@@ -181,6 +181,5 @@ For changes under `network.message`:
 - Test class: `./gradlew.bat test --tests "pkg.ClassName"`
 - Test method: `./gradlew.bat test --tests "pkg.ClassName.methodName"`
 - Run client: `./gradlew.bat runClient`
-- Run data gen: `./gradlew.bat runData`
 
 Keep this file updated when tooling/rules/project conventions change.

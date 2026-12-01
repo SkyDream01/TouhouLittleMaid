@@ -12,30 +12,27 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.TabIndex;
 import com.github.tartaricacid.touhoulittlemaid.network.message.OpenMaidGuiPackage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.network.PacketDistributor;
-import org.anti_ad.mc.ipn.api.IPNButton;
-import org.anti_ad.mc.ipn.api.IPNGuiHint;
-import org.anti_ad.mc.ipn.api.IPNPlayerSideOnly;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 
-@IPNPlayerSideOnly
-@IPNGuiHint(button = IPNButton.SORT, horizontalOffset = -36, bottom = -12)
-@IPNGuiHint(button = IPNButton.SORT_COLUMNS, horizontalOffset = -24, bottom = -24)
-@IPNGuiHint(button = IPNButton.SORT_ROWS, horizontalOffset = -12, bottom = -36)
-@IPNGuiHint(button = IPNButton.SHOW_EDITOR, horizontalOffset = -5)
-@IPNGuiHint(button = IPNButton.SETTINGS, horizontalOffset = -5)
+// @IPNPlayerSideOnly
+// @IPNGuiHint(button = IPNButton.SORT, horizontalOffset = -36, bottom = -12)
+// @IPNGuiHint(button = IPNButton.SORT_COLUMNS, horizontalOffset = -24, bottom = -24)
+// @IPNGuiHint(button = IPNButton.SORT_ROWS, horizontalOffset = -12, bottom = -36)
+// @IPNGuiHint(button = IPNButton.SHOW_EDITOR, horizontalOffset = -5)
+// @IPNGuiHint(button = IPNButton.SETTINGS, horizontalOffset = -5)
 public class CuriosContainerScreen extends AbstractMaidContainerGui<CuriosContainer> implements IBackpackContainerScreen {
-    private static final ResourceLocation CURIOS_BG = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_curios.png");
+    private static final Identifier CURIOS_BG = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_gui_curios.png");
 
     private static final int PREV = 0;
     private static final int NEXT = 1;
@@ -49,8 +46,6 @@ public class CuriosContainerScreen extends AbstractMaidContainerGui<CuriosContai
 
     public CuriosContainerScreen(CuriosContainer container, Inventory inv, Component titleIn) {
         super(container, inv, titleIn);
-        this.imageHeight = 256;
-        this.imageWidth = 256;
         this.maid = menu.getMaid();
 
         this.maxSlots = CuriosApi.getCuriosInventory(this.maid).map(ICuriosItemHandler::getVisibleSlots).orElse(0);
@@ -78,7 +73,7 @@ public class CuriosContainerScreen extends AbstractMaidContainerGui<CuriosContai
         // 添加 curios 兼容按钮
         CuriosButton curiosButton = new CuriosButton(leftPos, topPos, true, btn -> {
             OpenMaidGuiPackage message = new OpenMaidGuiPackage(maid.getId(), TabIndex.MAIN);
-            PacketDistributor.sendToServer(message);
+            ClientPacketDistributor.sendToServer(message);
         });
         this.addRenderableWidget(curiosButton);
 
@@ -104,39 +99,37 @@ public class CuriosContainerScreen extends AbstractMaidContainerGui<CuriosContai
     }
 
     @Override
-    protected void renderAddition(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+    protected void renderAddition(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         // 如果大于 36 个 Curios 槽位，渲染页数
         if (this.maxPages > 0) {
             MutableComponent page = Component.literal("%d/%d".formatted(this.page + 1, maxPages + 1));
             int width = font.width(page);
-            graphics.drawString(font, page, (leftPos + 197) - width / 2, topPos + 150, 0x555555, false);
+            graphics.text(font, page, (leftPos + 197) - width / 2, topPos + 150, 0xFF555555, false);
         } else {
             MutableComponent name = Component.translatable("curios.name");
             int width = font.width(name);
-            graphics.drawString(font, name, (leftPos + 197) - width / 2, topPos + 150, 0x555555, false);
+            graphics.text(font, name, (leftPos + 197) - width / 2, topPos + 150, 0xFF555555, false);
         }
     }
 
     @Override
-    protected void renderAdditionTransTooltip(GuiGraphics graphics, int x, int y) {
+    protected void renderAdditionTransTooltip(GuiGraphicsExtractor graphics, int x, int y) {
         LocalPlayer clientPlayer = Minecraft.getInstance().player;
-        if (clientPlayer != null && clientPlayer.inventoryMenu.getCarried().isEmpty() && this.getSlotUnderMouse() != null) {
-            Slot slot = this.getSlotUnderMouse();
+        if (clientPlayer != null && clientPlayer.inventoryMenu.getCarried().isEmpty() && this.hoveredSlot != null) {
+            Slot slot = this.hoveredSlot;
             if (slot instanceof MaidCurioSlot slotCurio && !slot.hasItem()) {
                 MutableComponent name = Component.literal(slotCurio.getSlotName());
-                graphics.renderTooltip(this.font, name, x, y);
+                graphics.setTooltipForNextFrame(this.font, name, x, y);
             }
         }
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTicks, int x, int y) {
+    protected void renderBg(GuiGraphicsExtractor graphics, float partialTicks, int x, int y) {
         super.renderBg(graphics, partialTicks, x, y);
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0, CURIOS_BG);
 
         // 护甲、主手、副手背景
-        graphics.blit(CURIOS_BG, leftPos + 85, topPos + 36, 0, 0, 57, 58);
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CURIOS_BG, leftPos + 85, topPos + 36, 0, 0, 57, 58, 256, 256);
 
         // Curios 背景
         if (this.slotCount > 0) {
@@ -145,11 +138,11 @@ public class CuriosContainerScreen extends AbstractMaidContainerGui<CuriosContai
             if (rows > 0) {
                 // 绘制前 n-1 行完整行
                 int height = rows * 18;
-                graphics.blit(CURIOS_BG, leftPos + 142, topPos + 36, 57, 0, 108, height);
+                graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CURIOS_BG, leftPos + 142, topPos + 36, 57, 0, 108, height, 256, 256);
                 // 绘制最后一行
-                graphics.blit(CURIOS_BG, leftPos + 142, topPos + 36 + height, 57, height, width, 18);
+                graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CURIOS_BG, leftPos + 142, topPos + 36 + height, 57, height, width, 18, 256, 256);
             } else {
-                graphics.blit(CURIOS_BG, leftPos + 142, topPos + 36, 57, 0, width, 18);
+                graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CURIOS_BG, leftPos + 142, topPos + 36, 57, 0, width, 18, 256, 256);
             }
         }
     }

@@ -23,11 +23,14 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.item.consume_effects.ConsumeEffect;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
-import net.neoforged.neoforge.items.wrapper.RangedWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.RangedWrapper;
 
 import java.util.List;
 import java.util.Optional;
@@ -138,7 +141,7 @@ public class MaidBreathAirTask extends Behavior<EntityMaid> {
                 ItemStack foodStack = backpackInv.extractItem(i, backpackInv.getStackInSlot(i).getCount(), false);
                 ItemStack handStack = itemInHand.copy();
                 maid.setItemInHand(eanHand, foodStack);
-                maid.memoryHandItemStack(handStack);
+                maid.memoryHandItemStack(handStack, eanHand);
                 itemInHand = maid.getItemInHand(eanHand);
                 hasFood = true;
                 break;
@@ -155,7 +158,7 @@ public class MaidBreathAirTask extends Behavior<EntityMaid> {
     private void startEatBreatheItem(EntityMaid maid, ItemStack stack, InteractionHand hand) {
         maid.getSwimManager().setEatBreatheItem(true);
 
-        FoodProperties foodProperties = stack.getFoodProperties(maid);
+        FoodProperties foodProperties = stack.get(DataComponents.FOOD);
         float total = 0;
         if (foodProperties != null) {
             int nutrition = foodProperties.nutrition();
@@ -188,17 +191,25 @@ public class MaidBreathAirTask extends Behavior<EntityMaid> {
         }
 
         // 或者能提供水下呼吸的食物
-        FoodProperties foodProperties = stack.getFoodProperties(maid);
+        FoodProperties foodProperties = stack.get(DataComponents.FOOD);
         if (foodProperties == null) {
             return false;
         }
-        List<FoodProperties.PossibleEffect> effects = foodProperties.effects();
+        Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+        if (consumable == null) {
+            return false;
+        }
+        List<ConsumeEffect> effects = consumable.onConsumeEffects();
         if (effects.isEmpty()) {
             return false;
         }
-        for (FoodProperties.PossibleEffect effect : effects) {
-            if (effect.effect().getEffect() == MobEffects.WATER_BREATHING) {
-                return true;
+        for (ConsumeEffect effect : effects) {
+            if (effect instanceof ApplyStatusEffectsConsumeEffect applyEffect) {
+                for (MobEffectInstance mobEffect : applyEffect.effects()) {
+                    if (mobEffect.getEffect() == MobEffects.WATER_BREATHING) {
+                        return true;
+                    }
+                }
             }
         }
         return false;

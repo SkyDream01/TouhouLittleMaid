@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemHandlerHelper;
 
 @EventBusSubscriber
 public class HandleBackpackEvent {
@@ -26,12 +26,12 @@ public class HandleBackpackEvent {
         if (stack.is(Tags.Items.TOOLS_SHEAR)) {
             if (maid.isOwnedBy(player) && !maid.backpackHasDelay() && maidBackpack != BackpackManager.getEmptyBackpack()) {
                 maid.setBackpackDelay();
-                player.getCooldowns().addCooldown(stack.getItem(), 20);
+                player.getCooldowns().addCooldown(stack, 20);
                 ItemHandlerHelper.giveItemToPlayer(player, maidBackpack.getTakeOffItemStack(stack, player, maid));
                 maidBackpack.onTakeOff(stack, player, maid);
                 maid.setMaidBackpackType(BackpackManager.getEmptyBackpack());
                 stack.hurtAndBreak(1, player, event.getPlayer().getEquipmentSlotForItem(stack));
-                maid.playSound(SoundEvents.HORSE_SADDLE, 0.5F, 1.0F);
+                maid.playSound(SoundEvents.HORSE_SADDLE.value(), 0.5F, 1.0F);
                 event.setCanceled(true);
             }
         } else {
@@ -44,7 +44,7 @@ public class HandleBackpackEvent {
                     maid.setMaidBackpackType(backpack);
                     backpack.onPutOn(stack, player, maid);
                     stack.shrink(1);
-                    maid.playSound(SoundEvents.HORSE_SADDLE, 0.5F, 1.0F);
+                    maid.playSound(SoundEvents.HORSE_SADDLE.value(), 0.5F, 1.0F);
                     if (maid.getOwner() instanceof ServerPlayer serverPlayer) {
                         InitTrigger.MAID_EVENT.get().trigger(serverPlayer, TriggerType.MAID_BACKPACK);
                     }

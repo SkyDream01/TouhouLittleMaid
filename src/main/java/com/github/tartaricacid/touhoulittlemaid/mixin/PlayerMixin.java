@@ -2,7 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.mixin;
 
 import com.github.tartaricacid.touhoulittlemaid.api.mixin.IPlayerMixin;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -16,7 +16,7 @@ public class PlayerMixin implements IPlayerMixin {
     @Unique
     private long removeVehicleTimestamp = -1L;
 
-    @Inject(method = "removeVehicle()V", at = @At("HEAD"))
+    @Inject(method = "removeVehicle()V", at = @At("HEAD"), remap = false, require = 0)
     private void tlmRemoveVehicle(CallbackInfo ci) {
         removeVehicleTimestamp = Util.getMillis();
     }
@@ -27,7 +27,7 @@ public class PlayerMixin implements IPlayerMixin {
         return Util.getMillis() - removeVehicleTimestamp < 3000;
     }
 
-    @Inject(method = "wantsToStopRiding()Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "wantsToStopRiding()Z", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void tlmWantsToStopRiding(CallbackInfoReturnable<Boolean> cir) {
         Player player = (Player) (Object) this;
         if (player.isShiftKeyDown() && player.getVehicle() instanceof EntityBroom) {

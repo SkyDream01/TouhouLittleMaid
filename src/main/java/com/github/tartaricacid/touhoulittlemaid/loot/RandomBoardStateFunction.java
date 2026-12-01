@@ -10,18 +10,21 @@ import com.google.common.collect.Lists;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
-import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
+
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
+import net.minecraft.core.Holder;
+
 import java.util.List;
+import java.util.Optional;
 
 public class RandomBoardStateFunction extends LootItemConditionalFunction {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "board_state_randomly");
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "board_state_randomly");
     public static final MapCodec<RandomBoardStateFunction> CODEC = RecordCodecBuilder.mapCodec(
             instance -> commonFields(instance).and(
                     Codec.STRING.listOf().fieldOf("tags").forGetter(f -> f.tags)
@@ -33,7 +36,7 @@ public class RandomBoardStateFunction extends LootItemConditionalFunction {
      */
     private final List<String> tags;
 
-    protected RandomBoardStateFunction(List<LootItemCondition> predicates, List<String> tags) {
+    protected RandomBoardStateFunction(Optional<Holder<LootItemCondition>> predicates, List<String> tags) {
         super(predicates);
         this.tags = tags;
     }
@@ -74,8 +77,8 @@ public class RandomBoardStateFunction extends LootItemConditionalFunction {
     }
 
     @Override
-    public LootItemFunctionType<? extends LootItemConditionalFunction> getType() {
-        return InitLootModifier.BOARD_STATE_RANDOMLY.get();
+    public MapCodec<? extends LootItemConditionalFunction> codec() {
+        return CODEC;
     }
 
     public static class Builder extends LootItemConditionalFunction.Builder<RandomBoardStateFunction.Builder> {
@@ -93,7 +96,7 @@ public class RandomBoardStateFunction extends LootItemConditionalFunction {
 
         @Override
         public LootItemFunction build() {
-            return new RandomBoardStateFunction(this.getConditions(), this.tags);
+            return new RandomBoardStateFunction(this.getCondition(), this.tags);
         }
     }
 }

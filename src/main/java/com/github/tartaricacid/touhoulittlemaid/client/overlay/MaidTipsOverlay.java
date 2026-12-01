@@ -2,19 +2,20 @@ package com.github.tartaricacid.touhoulittlemaid.client.overlay;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.ILittleMaid;
-import com.github.tartaricacid.touhoulittlemaid.compat.kubejs.ModKubeJSCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.ModKubeJSCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -31,8 +32,8 @@ import java.util.Map;
 
 import static com.github.tartaricacid.touhoulittlemaid.config.subconfig.RenderConfig.*;
 
-public class MaidTipsOverlay implements LayeredDraw.Layer {
-    private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_tips_icon.png");
+public class MaidTipsOverlay implements GuiLayer {
+    private static final Identifier ICON = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_tips_icon.png");
 
     private static Map<Item, MutableComponent> TIPS = Maps.newHashMap();
     private static Map<Item, ModConfigSpec.BooleanValue> TIPS_CONFIG = Maps.newHashMap();
@@ -89,7 +90,7 @@ public class MaidTipsOverlay implements LayeredDraw.Layer {
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, @NotNull DeltaTracker deltaTracker) {
+    public void render(@NotNull GuiGraphicsExtractor graphics, @NotNull DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
         Options options = minecraft.options;
 
@@ -112,7 +113,6 @@ public class MaidTipsOverlay implements LayeredDraw.Layer {
         if (!maid.isAlive()) {
             return;
         }
-        // 如果女仆和玩家同骑乘一个实体，很容易出现提示闪烁问题，故禁用
         if (player.getVehicle() != null && player.getVehicle().equals(maid.getVehicle())) {
             return;
         }
@@ -132,15 +132,15 @@ public class MaidTipsOverlay implements LayeredDraw.Layer {
             tip = checkSpecialTips(itemStack, maid, player);
         }
         if (tip != null) {
-            int screenHeight = guiGraphics.guiHeight();
-            int screenWidth = guiGraphics.guiWidth();
+            int screenHeight = graphics.guiHeight();
+            int screenWidth = graphics.guiWidth();
             List<FormattedCharSequence> split = minecraft.font.split(tip, 120);
             int offset = (screenHeight / 2 - 5) - split.size() * 10;
-            guiGraphics.renderItem(itemStack, screenWidth / 2 + 32, offset);
-            guiGraphics.blit(ICON, screenWidth / 2 + 42, offset - 4, 16, 16, 16, 16, 16, 16);
+            graphics.item(itemStack, screenWidth / 2 + 32, offset);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, ICON, screenWidth / 2 + 42, offset - 4, 16, 16, 16, 16, 16, 16);
             offset += 18;
             for (FormattedCharSequence sequence : split) {
-                guiGraphics.drawString(minecraft.font, sequence, screenWidth / 2 + 32, offset, 0xFFFFFF);
+                graphics.text(minecraft.font, sequence, screenWidth / 2 + 32, offset, 0xFFFFFFFF);
                 offset += 10;
             }
         }

@@ -7,22 +7,26 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
 
 import javax.annotation.Nullable;
+import java.util.Set;
 
 public class TileEntityAltar extends BlockEntity {
-    public static final BlockEntityType<TileEntityAltar> TYPE = BlockEntityType.Builder.of(TileEntityAltar::new, InitBlocks.ALTAR.get()).build(null);
+    public static final BlockEntityType<TileEntityAltar> TYPE = new BlockEntityType<>(TileEntityAltar::new, Set.of(InitBlocks.ALTAR.get()));
     private static final String STORAGE_ITEM = "StorageItem";
     private static final String IS_RENDER = "IsRender";
     private static final String CAN_PLACE_ITEM = "CanPlaceItem";
@@ -54,27 +58,36 @@ public class TileEntityAltar extends BlockEntity {
     }
 
     @Override
-    public void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        getPersistentData().putBoolean(IS_RENDER, isRender);
-        getPersistentData().putBoolean(CAN_PLACE_ITEM, canPlaceItem);
-        getPersistentData().putInt(STORAGE_STATE_ID, Block.getId(storageState));
-        getPersistentData().put(STORAGE_ITEM, handler.serializeNBT(pRegistries));
-        getPersistentData().putString(DIRECTION, direction.getSerializedName());
-        getPersistentData().put(STORAGE_BLOCK_LIST, blockPosList.serialize());
-        getPersistentData().put(CAN_PLACE_ITEM_POS_LIST, canPlaceItemPosList.serialize());
-        super.saveAdditional(pTag, pRegistries);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(IS_RENDER, isRender);
+        tag.putBoolean(CAN_PLACE_ITEM, canPlaceItem);
+        tag.putInt(STORAGE_STATE_ID, Block.getId(storageState));
+        // Serialize through the supplied registry-aware output: a block entity can be saved before a level is attached.
+        tag.putString(DIRECTION, direction.getSerializedName());
+        tag.put(STORAGE_BLOCK_LIST, blockPosList.serialize());
+        tag.put(CAN_PLACE_ITEM_POS_LIST, canPlaceItemPosList.serialize());
+        ValueOutput altarOutput = output.child("AltarData");
+        altarOutput.store(tag);
+        handler.serialize(altarOutput.child(STORAGE_ITEM));
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        isRender = getPersistentData().getBoolean(IS_RENDER);
-        canPlaceItem = getPersistentData().getBoolean(CAN_PLACE_ITEM);
-        storageState = Block.stateById(getPersistentData().getInt(STORAGE_STATE_ID));
-        handler.deserializeNBT(pRegistries, getPersistentData().getCompound(STORAGE_ITEM));
-        direction = Direction.byName(getPersistentData().getString(DIRECTION));
-        blockPosList.deserialize(getPersistentData().getList(STORAGE_BLOCK_LIST, Tag.TAG_INT_ARRAY));
-        canPlaceItemPosList.deserialize(getPersistentData().getList(CAN_PLACE_ITEM_POS_LIST, Tag.TAG_INT_ARRAY));
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        CompoundTag tag = input.read("AltarData", CompoundTag.CODEC).orElse(new CompoundTag());
+        isRender = tag.getBooleanOr(IS_RENDER, false);
+        canPlaceItem = tag.getBooleanOr(CAN_PLACE_ITEM, false);
+        storageState = Block.stateById(tag.getIntOr(STORAGE_STATE_ID, 0));
+        // Keep reading the nested inventory written by earlier 26.2 builds.
+        ValueInput handlerInput = input.child(STORAGE_ITEM).orElseGet(() ->
+                TagValueInput.create(ProblemReporter.DISCARDING, input.lookup(), tag.getCompoundOrEmpty(STORAGE_ITEM)));
+        handler.deserialize(handlerInput);
+        Direction savedDirection = Direction.byName(tag.getStringOr(DIRECTION, "south"));
+        direction = savedDirection != null && savedDirection.getAxis().isHorizontal() ? savedDirection : Direction.SOUTH;
+        blockPosList.deserialize(tag.getListOrEmpty(STORAGE_BLOCK_LIST));
+        canPlaceItemPosList.deserialize(tag.getListOrEmpty(CAN_PLACE_ITEM_POS_LIST));
     }
 
     public BlockPos getWorldPosition() {

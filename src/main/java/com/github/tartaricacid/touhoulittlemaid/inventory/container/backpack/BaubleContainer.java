@@ -18,7 +18,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.SlotItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
@@ -122,13 +122,13 @@ public class BaubleContainer extends MaidMainContainer {
             // 用来修正护甲值不变化的问题
             if (PLAYER_INVENTORY_SIZE <= index && index < PLAYER_INVENTORY_SIZE + 4) {
                 EquipmentSlot equipmentSlot = SLOT_IDS[index - PLAYER_INVENTORY_SIZE];
-                maid.setLastArmorItem(equipmentSlot, stack1);
+                // maid.setLastArmorItem(...); // Removed in 26.2
             }
             // 还有主副手
             if (PLAYER_INVENTORY_SIZE + 4 <= index && index < PLAYER_INVENTORY_SIZE + 6) {
                 int slotIndex = index - PLAYER_INVENTORY_SIZE - 4;
                 EquipmentSlot equipmentSlot = slotIndex == 0 ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
-                maid.setLastHandItem(equipmentSlot, stack1);
+                // maid.setLastHandItem(...); // Removed in 26.2
             }
         }
         return stack1;
@@ -144,7 +144,7 @@ public class BaubleContainer extends MaidMainContainer {
 
         @Override
         public void onShiftTakeoff(@Nullable Player player, ItemStack stack) {
-            if (maid.level.isClientSide || stack.isEmpty()) {
+            if (maid.level.isClientSide() || stack.isEmpty()) {
                 return;
             }
             IMaidBauble bauble = BaubleManager.getBauble(stack);
@@ -169,7 +169,7 @@ public class BaubleContainer extends MaidMainContainer {
         @Override
         public void setByPlayer(ItemStack stack) {
             super.setByPlayer(stack);
-            if (maid.level.isClientSide || stack.isEmpty()) {
+            if (maid.level.isClientSide() || stack.isEmpty()) {
                 return;
             }
             IMaidBauble bauble = BaubleManager.getBauble(stack);

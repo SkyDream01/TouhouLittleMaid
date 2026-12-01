@@ -1,8 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.geckolayer;
 
 import com.github.tartaricacid.touhoulittlemaid.compat.carryon.RenderFixer;
-import com.github.tartaricacid.touhoulittlemaid.compat.slashblade.SlashBladeCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.slashblade.SlashBladeRender;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.SlashBladeCompat;
+import com.github.tartaricacid.touhoulittlemaid.compat.stub.SlashBladeRender;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.processor.ILocationBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.GeoLayerRenderer;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.IGeoEntityRenderer;
@@ -10,8 +10,10 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.ILocation
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.util.RenderUtils;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -20,20 +22,20 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 public class GeckoLayerMaidHeld<T extends Mob, R extends IGeoEntityRenderer<T>> extends GeoLayerRenderer<T, R> {
-    private final ItemInHandRenderer itemInHandRenderer;
+    private final ItemModelResolver itemModelResolver;
 
-    public GeckoLayerMaidHeld(R entityRendererIn, ItemInHandRenderer itemInHandRenderer) {
+    public GeckoLayerMaidHeld(R entityRendererIn, ItemModelResolver itemModelResolver) {
         super(entityRendererIn);
-        this.itemInHandRenderer = itemInHandRenderer;
+        this.itemModelResolver = itemModelResolver;
     }
 
     @Override
     public GeoLayerRenderer<T, R> copy(R entityRendererIn) {
-        return new GeckoLayerMaidHeld<>(entityRendererIn, this.itemInHandRenderer);
+        return new GeckoLayerMaidHeld<>(entityRendererIn, this.itemModelResolver);
     }
 
     @Override
-    public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, T entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void render(PoseStack poseStack, SubmitNodeCollector buffer, int packedLight, T entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
         ItemStack offhandItem = entity.getOffhandItem();
         ItemStack mainHandItem = entity.getMainHandItem();
         ILocationModel geoModel = getLocationModel(entity);
@@ -60,7 +62,7 @@ public class GeckoLayerMaidHeld<T extends Mob, R extends IGeoEntityRenderer<T>> 
         }
     }
 
-    protected void renderArmWithItem(T livingEntity, ItemStack itemStack, ILocationModel geoModel, ItemDisplayContext displayContext, HumanoidArm arm, PoseStack poseStack, MultiBufferSource bufferSource, int light) {
+    protected void renderArmWithItem(T livingEntity, ItemStack itemStack, ILocationModel geoModel, ItemDisplayContext displayContext, HumanoidArm arm, PoseStack poseStack, SubmitNodeCollector bufferSource, int light) {
         if (!itemStack.isEmpty() && geoModel != null) {
             boolean isLeftHand = arm == HumanoidArm.LEFT;
 
@@ -70,8 +72,10 @@ public class GeckoLayerMaidHeld<T extends Mob, R extends IGeoEntityRenderer<T>> 
             // 缩放不为 0 才会渲染
             if (!scaleResult) {
                 poseStack.translate(0, -0.0625, -0.1);
-                poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
-                this.itemInHandRenderer.renderItem(livingEntity, itemStack, displayContext, isLeftHand, poseStack, bufferSource, light);
+                poseStack.rotate(Axis.XP.rotationDegrees(-90.0F));
+                ItemStackRenderState itemState = new ItemStackRenderState();
+                this.itemModelResolver.updateForLiving(itemState, itemStack, displayContext, livingEntity);
+                itemState.submit(poseStack, bufferSource, light, OverlayTexture.NO_OVERLAY, 0);
             }
             poseStack.popPose();
 
@@ -83,8 +87,10 @@ public class GeckoLayerMaidHeld<T extends Mob, R extends IGeoEntityRenderer<T>> 
                 // 缩放不为 0 才会渲染
                 if (!extraScaleResult) {
                     poseStack.translate(0, -0.0625, -0.1);
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
-                    this.itemInHandRenderer.renderItem(livingEntity, itemStack, displayContext, isLeftHand, poseStack, bufferSource, light);
+                    poseStack.rotate(Axis.XP.rotationDegrees(-90.0F));
+                    ItemStackRenderState itemState = new ItemStackRenderState();
+                    this.itemModelResolver.updateForLiving(itemState, itemStack, displayContext, livingEntity);
+                    itemState.submit(poseStack, bufferSource, light, OverlayTexture.NO_OVERLAY, 0);
                 }
                 poseStack.popPose();
             });

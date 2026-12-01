@@ -5,6 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.compat.aquaculture.AquacultureCo
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.config.ServerConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.info.CommonDefaultPack;
+import com.github.tartaricacid.touhoulittlemaid.gametest.TLMGameTests;
 import com.github.tartaricacid.touhoulittlemaid.init.*;
 import com.github.tartaricacid.touhoulittlemaid.init.registry.CommandRegistry;
 import com.github.tartaricacid.touhoulittlemaid.network.NetworkHandler;
@@ -25,7 +26,7 @@ public final class TouhouLittleMaid {
     public static final String MOD_ID = "touhou_little_maid";
     public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
     public static List<ILittleMaid> EXTENSIONS = Lists.newArrayList();
-    public static boolean DEBUG = !FMLEnvironment.production;
+    public static boolean DEBUG = !FMLEnvironment.isProduction();
 
     public TouhouLittleMaid(IEventBus modEventBus, ModContainer modContainer) {
         initRegister(modEventBus);
@@ -39,7 +40,7 @@ public final class TouhouLittleMaid {
         InitAttribute.ATTRIBUTES.register(eventBus);
         InitEntities.MEMORY_MODULE_TYPES.register(eventBus);
         InitEntities.SENSOR_TYPES.register(eventBus);
-        InitEntities.SCHEDULES.register(eventBus);
+        // Schedule system removed in 26.2
         InitEntities.DATA_SERIALIZERS.register(eventBus);
         InitEntities.ACTIVITIES.register(eventBus);
         InitBlocks.BLOCKS.register(eventBus);
@@ -58,6 +59,7 @@ public final class TouhouLittleMaid {
         InitDataComponent.DATA_COMPONENTS.register(eventBus);
         InitLootModifier.LOOT_CONDITION_TYPES.register(eventBus);
         InitLootModifier.LOOT_FUNCTION_TYPES.register(eventBus);
+        TLMGameTests.register(eventBus);
 
         eventBus.addListener(NetworkHandler::registerPacket);
         eventBus.addListener(InitCapabilities::registerGenericItemHandlers);
@@ -65,7 +67,7 @@ public final class TouhouLittleMaid {
     }
 
     private static void registerConfiguration(ModContainer modContainer) {
-        modContainer.registerConfig(ModConfig.Type.COMMON, GeneralConfig.getConfigSpec());
-        modContainer.registerConfig(ModConfig.Type.SERVER, ServerConfig.init());
+        modContainer.registerConfig(ModConfig.Type.LOCAL, GeneralConfig.getConfigSpec(), MOD_ID + "-common.toml");
+        modContainer.registerConfig(ModConfig.Type.SYNCED, ServerConfig.init(), MOD_ID + "-server.toml");
     }
 }

@@ -13,21 +13,18 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.event.predicate.A
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.file.AnimationFile;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.resource.GeckoLibCache;
 import com.github.tartaricacid.touhoulittlemaid.network.message.MaidAnimationPackage;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
 import static com.github.tartaricacid.touhoulittlemaid.compat.gun.swarfare.SWarfareCompat.PISTOL;
 import static com.github.tartaricacid.touhoulittlemaid.compat.gun.swarfare.SWarfareCompat.RPG;
 
-@OnlyIn(Dist.CLIENT)
 public class GunGeckoAnimation {
     public static PlayState playGrenadeAnimation(AnimationEvent<GeckoMaidEntity<?>> event, InteractionHand hand) {
         if (hand == InteractionHand.MAIN_HAND) {
@@ -44,7 +41,7 @@ public class GunGeckoAnimation {
     public static PlayState playGunMainAnimation(AnimationEvent<GeckoMaidEntity<?>> event, String animationName, ILoopType loopType) {
         String tacName = "tac:" + animationName;
         var animatable = event.getAnimatableEntity();
-        ResourceLocation animation = animatable.getAnimationFileLocation();
+        Identifier animation = animatable.getAnimationFileLocation();
         AnimationFile animationFile = GeckoLibCache.getInstance().getAnimations().get(animation);
         if (!isMaidCarrying(animatable.getMaid()) && animationFile.animations().containsKey(tacName)) {
             return playAnimation(event, tacName, loopType);
@@ -132,7 +129,7 @@ public class GunGeckoAnimation {
 
     @NotNull
     private static PlayState getGunTypeAnimation(AnimationEvent<GeckoMaidEntity<?>> event, ItemStack gun, String prefix) {
-        ResourceLocation modelId = event.getAnimatableEntity().getAnimationFileLocation();
+        Identifier modelId = event.getAnimatableEntity().getAnimationFileLocation();
         IMaid maid = event.getAnimatableEntity().getMaid();
         if (maid == null) {
             return PlayState.STOP;

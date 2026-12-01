@@ -1,14 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.network.message;
 
+import com.github.tartaricacid.touhoulittlemaid.network.ClientPacketHelper;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -48,20 +45,7 @@ public record MaidAnimationPackage(int maidId, int animationId) implements Custo
 
     public static void handle(MaidAnimationPackage message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> handle(message));
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void handle(MaidAnimationPackage message) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-        if (level.getEntity(message.maidId) instanceof EntityMaid maid) {
-            maid.animationId = message.animationId;
-            maid.animationRecordTime = System.currentTimeMillis();
-            maid.shouldReset = true;
+            context.enqueueWork(() -> ClientPacketHelper.handleClient("com.github.tartaricacid.touhoulittlemaid.client.network.ClientPacketHandlers", "handleMaidAnimation", message));
         }
     }
 }

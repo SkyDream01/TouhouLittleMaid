@@ -6,14 +6,14 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.SlotItemHandler;
 import org.jetbrains.annotations.NotNull;
 
 public class WirelessIOContainer extends AbstractContainerMenu {
@@ -35,12 +35,12 @@ public class WirelessIOContainer extends AbstractContainerMenu {
     }
 
     @Override
-    public void clicked(int slotId, int button, ClickType clickTypeIn, Player player) {
+    public void clicked(int slotId, int button, ContainerInput clickTypeIn, Player player) {
         // 禁阻一切对当前手持物品的交互，防止刷物品 bug
-        if (slotId == 27 + player.getInventory().selected) {
+        if (slotId == 27 + player.getInventory().getSelectedSlot()) {
             return;
         }
-        if (clickTypeIn == ClickType.SWAP) {
+        if (clickTypeIn == ContainerInput.SWAP) {
             return;
         }
         super.clicked(slotId, button, clickTypeIn, player);

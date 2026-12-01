@@ -15,6 +15,9 @@ public class RegistryDataGenerator extends DatapackBuiltinEntriesProvider {
             .add(Registries.ENCHANTMENT, EnchantmentKeys::bootstrap);
 
     public RegistryDataGenerator(PackOutput output, CompletableFuture<HolderLookup.Provider> provider) {
-        super(output, provider, BUILDER, Set.of("minecraft", TouhouLittleMaid.MOD_ID));
+        super(output, TouhouLittleMaid.MOD_ID,
+                net.neoforged.neoforge.registries.DataPackRegistriesHooks.getWorldRegistriesWithDimensions().toList(),
+                net.minecraft.data.registries.RegistryPatchGenerator.createWorldLookup(provider, BUILDER),
+                Set.of(TouhouLittleMaid.MOD_ID));
     }
 }

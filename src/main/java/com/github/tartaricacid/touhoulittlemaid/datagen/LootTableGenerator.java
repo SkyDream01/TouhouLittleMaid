@@ -16,7 +16,7 @@ import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.data.loot.EntityLootSubProvider;
 import net.minecraft.data.loot.LootTableSubProvider;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Items;
@@ -40,6 +40,7 @@ import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 public class LootTableGenerator {
+
     public static final ResourceKey<LootTable> GIVE_SMART_SLAB = getLootTableKey("give_smart_slab");
 
     public static final ResourceKey<LootTable> ADVANCEMENT_POWER_POINT = getLootTableKey("advancement/power_point");
@@ -67,7 +68,7 @@ public class LootTableGenerator {
     public static final ResourceKey<LootTable> RANDOM_BOARD_STATE = getLootTableKey("chest/random_board_state");
 
     public static ResourceKey<LootTable> getLootTableKey(String name) {
-        return ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, name));
+        return ResourceKey.create(Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, name));
     }
 
     public static record AdvancementLootTables(HolderLookup.Provider registries) implements LootTableSubProvider {
@@ -230,18 +231,8 @@ public class LootTableGenerator {
         }
 
         @Override
-        protected boolean canHaveLootTable(EntityType<?> type) {
-            return true;
-        }
-
-        @Override
         protected Stream<EntityType<?>> getKnownEntityTypes() {
             return knownEntities.stream();
-        }
-
-        @Override
-        protected void add(EntityType<?> type, LootTable.Builder builder) {
-            this.add(type, type.getDefaultLootTable(), builder);
         }
 
         @Override

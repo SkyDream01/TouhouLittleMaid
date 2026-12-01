@@ -14,8 +14,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -88,7 +92,7 @@ public class WirelessIOBauble implements IMaidBauble {
             if (bindingPos == null) {
                 return;
             }
-            float maxDistance = maid.getRestrictRadius();
+            float maxDistance = maid.getHomeRadius();
             if (maid.distanceToSqr(bindingPos.getX(), bindingPos.getY(), bindingPos.getZ()) > (maxDistance * maxDistance)) {
                 return;
             }
@@ -104,7 +108,8 @@ public class WirelessIOBauble implements IMaidBauble {
                 if (openCount > 0) {
                     return;
                 }
-                IItemHandler chestInv = maid.level.getCapability(Capabilities.ItemHandler.BLOCK, te.getBlockPos(), null);
+                var resourceHandler = maid.level.getCapability(Capabilities.Item.BLOCK, te.getBlockPos(), null);
+                IItemHandler chestInv = resourceHandler != null ? IItemHandler.of(resourceHandler) : null;
                 if (chestInv != null) {
                     IItemHandler maidInv = maid.getAvailableInv(false);
                     boolean isMaidToChest = ItemWirelessIO.isMaidToChest(baubleItem);
@@ -155,14 +160,8 @@ public class WirelessIOBauble implements IMaidBauble {
                     break;
                 }
             }
-            if (allowMove) {
-                int beforeCount = maidInvItem.getCount();
-                ItemStack after = ItemHandlerHelper.insertItemStacked(chest, maidInvItem.copy(), false);
-                int afterCount = after.getCount();
-                // Sync Client & Server
-                if (beforeCount != afterCount) {
-                    maid.extractItem(i, beforeCount - afterCount, false);
-                }
+            if (allowMove && !maidInvItem.isEmpty()) {
+                moveSlot(maid.resources(), chest.resources(), i, null);
             }
         }
     }
@@ -179,15 +178,45 @@ public class WirelessIOBauble implements IMaidBauble {
                     break;
                 }
             }
-            if (allowMove) {
-                int beforeCount = chestInvStack.getCount();
-                ItemStack after = insertItemStacked(maid, chestInvStack.copy(), false, slotConfig);
-                int afterCount = after.getCount();
-                // Sync Client & Server
-                if (beforeCount != afterCount) {
-                    chest.extractItem(i, beforeCount - afterCount, false);
+            if (allowMove && !chestInvStack.isEmpty()) {
+                moveSlot(chest.resources(), maid.resources(), i, slotConfig);
+            }
+        }
+    }
+    private static void moveSlot(ResourceHandler<ItemResource> source, ResourceHandler<ItemResource> destination,
+                                 int slot, @Nullable List<Boolean> blockedSlots) {
+        ItemResource resource = source.getResource(slot);
+        if (resource.isEmpty()) {
+            return;
+        }
+        try (Transaction transfer = Transaction.openRoot()) {
+            int extractable;
+            try (Transaction simulation = Transaction.open(transfer)) {
+                extractable = source.extract(slot, resource, source.getAmountAsInt(slot), simulation);
+            }
+            if (extractable == 0) {
+                return;
+            }
+            int moved = blockedSlots == null
+                    ? ResourceHandlerUtil.insertStacking(destination, resource, extractable, transfer)
+                    : insertIntoUnblocked(destination, resource, extractable, blockedSlots, transfer);
+            if (moved > 0 && source.extract(slot, resource, moved, transfer) == moved) {
+                transfer.commit();
+            }
+        }
+    }
+
+    private static int insertIntoUnblocked(ResourceHandler<ItemResource> destination, ItemResource resource,
+                                           int amount, List<Boolean> blockedSlots, TransactionContext transfer) {
+        int inserted = 0;
+        for (boolean fillEmpty : new boolean[]{false, true}) {
+            for (int slot = 0; slot < destination.size() && inserted < amount; slot++) {
+                if ((slot >= blockedSlots.size() || !blockedSlots.get(slot))
+                        && destination.getResource(slot).isEmpty() == fillEmpty) {
+                    inserted += destination.insert(slot, resource, amount - inserted, transfer);
                 }
             }
         }
+        return inserted;
     }
 }

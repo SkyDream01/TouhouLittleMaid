@@ -9,14 +9,15 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.GeoReplacedEntityR
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.IGeoEntity;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.IGeoEntityRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.entity.Mob;
 
 public class GeckoEntityMaidRenderer<T extends Mob> extends GeoReplacedEntityRenderer<T, GeckoMaidEntity<T>> implements IGeoEntityRenderer<T> {
     public GeckoEntityMaidRenderer(EntityRendererProvider.Context renderManager) {
         super(renderManager);
-        addLayer(new GeckoLayerMaidHeld<>(this, renderManager.getItemInHandRenderer()));
+        addLayer(new GeckoLayerMaidHeld<>(this, Minecraft.getInstance().getItemModelResolver()));
         addLayer(new GeckoLayerMaidBipedHead<>(this, renderManager.getModelSet()));
         addLayer(new GeckoLayerMaidBackpack<>(this));
         addLayer(new GeckoLayerMaidBackItem<>(this));
@@ -25,9 +26,11 @@ public class GeckoEntityMaidRenderer<T extends Mob> extends GeoReplacedEntityRen
     }
 
     @Override
-    public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-        if (entity.hasData(GeckoMaidEntity.TYPE)) {
+    public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, SubmitNodeCollector bufferSource, int packedLight) {
+        try {
+            entity.getData(GeckoMaidEntity.TYPE);
             super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        } catch (IllegalArgumentException ignored) {
         }
     }
 
@@ -65,7 +68,7 @@ public class GeckoEntityMaidRenderer<T extends Mob> extends GeoReplacedEntityRen
     }
 
     @Override
-    public void geoRender(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+    public void geoRender(T entity, float entityYaw, float partialTick, PoseStack poseStack, SubmitNodeCollector bufferSource, int packedLight) {
         this.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 }

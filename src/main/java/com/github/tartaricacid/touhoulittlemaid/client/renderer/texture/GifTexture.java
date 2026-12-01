@@ -2,19 +2,21 @@ package com.github.tartaricacid.touhoulittlemaid.client.renderer.texture;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.client.decoder.GifDecoder;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.renderer.texture.Tickable;
-import net.minecraft.resources.ResourceLocation;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import net.minecraft.client.renderer.texture.TickableTexture;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
 
-public class GifTexture extends SizeTexture implements Tickable {
-    private final ResourceLocation texturePath;
+public class GifTexture extends SizeTexture implements TickableTexture {
+    private final Identifier texturePath;
     private NativeImage[] frames;
     private int[] frameDelays;
     private int currentFrame = 0;
@@ -22,21 +24,14 @@ public class GifTexture extends SizeTexture implements Tickable {
     private int width = 16;
     private int height = 16;
 
-    public GifTexture(ResourceLocation texturePath) {
+    public GifTexture(Identifier texturePath) {
         this.texturePath = texturePath;
-    }
-
-    @Override
-    public void load(ResourceManager manager) {
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(() -> doLoad(manager));
-        } else {
-            this.doLoad(manager);
-        }
+        this.load();
     }
 
     @SuppressWarnings("all")
-    private void doLoad(ResourceManager manager) {
+    private void load() {
+        ResourceManager manager = net.minecraft.client.Minecraft.getInstance().getResourceManager();
         try (InputStream stream = manager.open(this.texturePath)) {
             GifDecoder decoder = new GifDecoder();
             decoder.read(stream);
@@ -60,19 +55,28 @@ public class GifTexture extends SizeTexture implements Tickable {
                         int g = (argb >> 8) & 0xFF;
                         int b = argb & 0xFF;
 
-                        nativeImage.setPixelRGBA(x, y, (a << 24) | (b << 16) | (g << 8) | r);
+                        nativeImage.setPixel(x, y, (a << 24) | (b << 16) | (g << 8) | r);
                     }
                 }
                 this.frames[i] = nativeImage;
                 this.frameDelays[i] = Math.max(decoder.getDelay(i) / 50, 1);
             }
             // 上传第一帧
-            TextureUtil.prepareImage(this.getId(), 0, width, height);
-            this.frames[0].upload(0, 0, 0, 0, 0,
-                    width, height, false, false, false, false);
+            this.uploadFrame(this.frames[0]);
         } catch (Exception e) {
             TouhouLittleMaid.LOGGER.error("Failed to load gif texture: {}", this.texturePath, e);
         }
+    }
+
+    private void uploadFrame(NativeImage frame) {
+        GpuDevice device = RenderSystem.getDevice();
+        if (this.texture == null) {
+            this.close();
+            this.texture = device.createTexture(texturePath::toString, 5, GpuFormat.RGBA8_UNORM, width, height, 1, 1);
+            this.sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
+            this.textureView = device.createTextureView(this.texture);
+        }
+        device.createCommandEncoder().writeToTexture(this.texture, frame);
     }
 
     @Override
@@ -99,9 +103,7 @@ public class GifTexture extends SizeTexture implements Tickable {
         if (currentFrameDelay >= frameDelays[currentFrame]) {
             currentFrameDelay = 0;
             currentFrame = (currentFrame + 1) % frames.length;
-            TextureUtil.prepareImage(this.getId(), 0, width, height);
-            frames[currentFrame].upload(0, 0, 0, 0, 0,
-                    width, height, false, false);
+            uploadFrame(frames[currentFrame]);
         }
     }
 }

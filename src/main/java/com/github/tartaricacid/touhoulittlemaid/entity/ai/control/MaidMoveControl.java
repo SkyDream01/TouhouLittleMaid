@@ -8,6 +8,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -23,6 +24,14 @@ public class MaidMoveControl extends MoveControl {
 
     @Override
     public void tick() {
+        // A running path/strafe operation can survive the switch to a seated activity.
+        if (this.maid.isMaidInSittingPose()) {
+            this.operation = Operation.WAIT;
+            this.maid.setSpeed(0.0F);
+            this.maid.setZza(0.0F);
+            this.maid.setXxa(0.0F);
+            return;
+        }
         // 如何女仆想游泳了
         if (this.maid.getSwimManager().wantToSwim()) {
             if (this.maid.isUnderWater() && this.maid.getNavigation().isDone()) {
@@ -42,7 +51,7 @@ public class MaidMoveControl extends MoveControl {
             float speedLerp = Mth.lerp(1, this.maid.getSpeed(), speed);
 
             if (maid.getSwimManager().getSwimTarget() != null) {
-                maid.getLookControl().setLookAt(maid.getSwimManager().getSwimTarget().getCenter());
+                maid.getLookControl().setLookAt(Vec3.atCenterOf(maid.getSwimManager().getSwimTarget()));
             }
 
             // 太慢了，3 倍基础速度

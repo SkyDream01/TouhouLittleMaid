@@ -9,15 +9,15 @@ import top.theillusivec4.curios.api.event.CurioChangeEvent;
 
 public class ExtraContainerEquipHandler {
     @SubscribeEvent
-    public void onCurioChange(CurioChangeEvent event) {
+    public void onCurioChange(CurioChangeEvent.Item event) {
         if (!(event.getEntity() instanceof EntityMaid maid)) {
             return;
         }
 
         ItemStack from = event.getFrom();
         ItemStack to = event.getTo();
-        String slotType = event.getIdentifier();
-        int slotIndex = event.getSlotIndex();
+        String slotType = event.getSlotContext().identifier();
+        int slotIndex = event.getSlotContext().index();
 
         boolean wasBackpack = ExtraContainerManager.isAnyBackpack(from);
         boolean isBackpack = ExtraContainerManager.isAnyBackpack(to);

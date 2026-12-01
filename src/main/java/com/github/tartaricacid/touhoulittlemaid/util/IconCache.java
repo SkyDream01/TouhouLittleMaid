@@ -21,7 +21,9 @@ public final class IconCache {
 
     public static NativeImage exportImageFromScreenshot(int scaleImage, int backgroundColor) {
         // 尝试全屏截图
-        NativeImage imageFull = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget());
+        java.util.concurrent.atomic.AtomicReference<NativeImage> ref = new java.util.concurrent.atomic.AtomicReference<>();
+        Screenshot.takeScreenshot(Minecraft.getInstance().gameRenderer.mainRenderTarget(), ref::set);
+        NativeImage imageFull = ref.get();
         // 从全屏截图中获取我们需要的那部分
         NativeImage image = getSubImage(imageFull, scaleImage, scaleImage);
         // 关闭全屏截图的缓存
@@ -30,10 +32,10 @@ public final class IconCache {
         // 将背景颜色转换为透明像素
         for (int cx = 0; cx < image.getWidth(); cx++) {
             for (int cy = 0; cy < image.getHeight(); cy++) {
-                int color = image.getPixelRGBA(cx, cy);
+                int color = image.getPixel(cx, cy);
                 // 如果颜色等于背景色，那么直接设置为透明像素
                 if (color == backgroundColor) {
-                    image.setPixelRGBA(cx, cy, 0x00_00_00_00);
+                    image.setPixel(cx, cy, 0x00_00_00_00);
                 }
             }
         }

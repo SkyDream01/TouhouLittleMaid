@@ -8,7 +8,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +22,7 @@ public class MaidModelDetailsGui extends AbstractModelDetailsGui<EntityMaid, Mai
     private volatile boolean isEnableWalk = false;
 
     public MaidModelDetailsGui(EntityMaid sourceEntity, MaidModelInfo modelInfo) {
-        super(sourceEntity, InitEntities.MAID.get().create(sourceEntity.level()), modelInfo);
+        super(sourceEntity, InitEntities.MAID.get().create(sourceEntity.level(), net.minecraft.world.entity.EntitySpawnReason.NATURAL), modelInfo);
         this.guiEntity.setModelId(modelInfo.getModelId().toString());
         this.guiEntity.setOnGround(true);
         this.guiEntity.yHeadRot = 0;
@@ -32,7 +32,7 @@ public class MaidModelDetailsGui extends AbstractModelDetailsGui<EntityMaid, Mai
 
     private void initChair() {
         if (Minecraft.getInstance().level != null) {
-            this.chair = InitEntities.CHAIR.get().create(Minecraft.getInstance().level);
+            this.chair = InitEntities.CHAIR.get().create(Minecraft.getInstance().level, net.minecraft.world.entity.EntitySpawnReason.NATURAL);
             if (this.chair != null) {
                 this.chair.setModelId("touhou_little_maid:low_stool");
             }
@@ -85,19 +85,17 @@ public class MaidModelDetailsGui extends AbstractModelDetailsGui<EntityMaid, Mai
         // For entity walk
         // Update walk speed
         float speed = isEnableWalk ? 0.5f : 0;
-        guiEntity.walkAnimation.update(speed, 0.4f);
+        guiEntity.walkAnimation.update(speed, 0.4f, 0);
     }
 
     @Override
-    protected void renderExtraEntity(EntityRenderDispatcher manager, PoseStack matrix, MultiBufferSource.BufferSource bufferIn) {
-        if (guiEntity.isPassenger() && chair != null) {
-            manager.render(chair, 0, -0.95, 0, 0, 1, matrix, bufferIn, 0xf000f0);
-        }
+    protected void renderExtraEntity(EntityRenderDispatcher manager, PoseStack matrix, SubmitNodeCollector bufferIn) {
+        // Extra entity rendering is handled by InventoryScreen.renderEntityInInventoryFollowsAngle
     }
 
     private void applyRideButtonLogic(boolean isStateTriggered) {
         if (isStateTriggered && chair != null) {
-            guiEntity.startRiding(chair, true);
+            guiEntity.startRiding(chair, true, true);
         } else {
             guiEntity.removeVehicle();
         }

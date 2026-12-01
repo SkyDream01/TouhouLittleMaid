@@ -19,7 +19,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "touhou_little_maid:memorizable_gensokyo"
+        "recipes": "touhou_little_maid:memorizable_gensokyo"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

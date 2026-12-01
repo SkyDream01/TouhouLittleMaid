@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.task;
 
+import net.minecraft.core.registries.Registries;
+
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button.MonsterListButton;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button.TouhouImageButton;
@@ -10,22 +12,19 @@ import com.github.tartaricacid.touhoulittlemaid.inventory.container.task.TaskCon
 import com.github.tartaricacid.touhoulittlemaid.network.message.SetAttackListPackage;
 import com.google.common.collect.Lists;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.neoforge.network.PacketDistributor;
-import org.anti_ad.mc.ipn.api.IPNButton;
-import org.anti_ad.mc.ipn.api.IPNGuiHint;
-import org.anti_ad.mc.ipn.api.IPNPlayerSideOnly;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.apache.commons.lang3.StringUtils;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.List;
 import java.util.Map;
@@ -33,17 +32,17 @@ import java.util.Objects;
 
 import static com.github.tartaricacid.touhoulittlemaid.util.ResourceLocationUtil.isValidResourceLocation;
 
-@IPNPlayerSideOnly
-@IPNGuiHint(button = IPNButton.SORT, horizontalOffset = -36, bottom = -12)
-@IPNGuiHint(button = IPNButton.SORT_COLUMNS, horizontalOffset = -24, bottom = -24)
-@IPNGuiHint(button = IPNButton.SORT_ROWS, horizontalOffset = -12, bottom = -36)
-@IPNGuiHint(button = IPNButton.SHOW_EDITOR, horizontalOffset = -5)
-@IPNGuiHint(button = IPNButton.SETTINGS, horizontalOffset = -5)
+// @IPNPlayerSideOnly
+// @IPNGuiHint(button = IPNButton.SORT, horizontalOffset = -36, bottom = -12)
+// @IPNGuiHint(button = IPNButton.SORT_COLUMNS, horizontalOffset = -24, bottom = -24)
+// @IPNGuiHint(button = IPNButton.SORT_ROWS, horizontalOffset = -12, bottom = -36)
+// @IPNGuiHint(button = IPNButton.SHOW_EDITOR, horizontalOffset = -5)
+// @IPNGuiHint(button = IPNButton.SETTINGS, horizontalOffset = -5)
 public class AttackTaskConfigGui extends MaidTaskConfigGui<TaskConfigContainer> {
-    private static final ResourceLocation BG = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/attack_task_config.png");
+    private static final Identifier BG = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/attack_task_config.png");
 
-    private final Map<ResourceLocation, MonsterType> attackGroups;
-    private final List<ResourceLocation> attackGroupsKey;
+    private final Map<Identifier, MonsterType> attackGroups;
+    private final List<Identifier> attackGroupsKey;
     private EditBox inputField;
     private int page = 0;
 
@@ -57,11 +56,11 @@ public class AttackTaskConfigGui extends MaidTaskConfigGui<TaskConfigContainer> 
     private void sortKey() {
         this.attackGroupsKey.clear();
 
-        List<ResourceLocation> hostile = Lists.newArrayList();
-        List<ResourceLocation> neutral = Lists.newArrayList();
-        List<ResourceLocation> friendly = Lists.newArrayList();
+        List<Identifier> hostile = Lists.newArrayList();
+        List<Identifier> neutral = Lists.newArrayList();
+        List<Identifier> friendly = Lists.newArrayList();
 
-        for (ResourceLocation id : attackGroups.keySet()) {
+        for (Identifier id : attackGroups.keySet()) {
             if (attackGroups.get(id) == MonsterType.HOSTILE) {
                 hostile.add(id);
             }
@@ -108,8 +107,11 @@ public class AttackTaskConfigGui extends MaidTaskConfigGui<TaskConfigContainer> 
             if (index >= attackGroupsKey.size()) {
                 return;
             }
-            ResourceLocation id = attackGroupsKey.get(index);
-            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
+            Identifier id = attackGroupsKey.get(index);
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id).map(ref -> ref.value()).orElse(null);
+            if (type == null) {
+                return;
+            }
             Component name = type.getDescription();
             int yOffset = startTop + 31 + 13 * i;
             this.addRenderableWidget(new MonsterListButton(name, startLeft - 1, yOffset, id, this));
@@ -124,7 +126,7 @@ public class AttackTaskConfigGui extends MaidTaskConfigGui<TaskConfigContainer> 
         if (!isValidResourceLocation(value)) {
             return;
         }
-        ResourceLocation id = ResourceLocation.parse(value);
+        Identifier id = Identifier.parse(value);
         if (BuiltInRegistries.ENTITY_TYPE.containsKey(id)) {
             this.attackGroups.put(id, MonsterType.NEUTRAL);
             this.sortKey();
@@ -132,49 +134,51 @@ public class AttackTaskConfigGui extends MaidTaskConfigGui<TaskConfigContainer> 
         }
     }
 
-    public void removeMonsterType(ResourceLocation id) {
+    public void removeMonsterType(Identifier id) {
         this.attackGroups.remove(id);
         this.sortKey();
         super.init();
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
+    public void resize(int width, int height) {
         String value = this.inputField.getValue();
-        super.resize(minecraft, width, height);
+        super.resize(width, height);
         this.inputField.setValue(value);
     }
 
     @Override
-    protected void renderAddition(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        this.inputField.render(graphics, mouseX, mouseY, partialTicks);
+    protected void renderAddition(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        this.inputField.extractRenderState(graphics, mouseX, mouseY, partialTicks);
 
         MutableComponent pageText = Component.literal(String.format("%d/%d", this.page + 1, (this.attackGroupsKey.size() - 1) / 7 + 1));
-        graphics.drawCenteredString(font, pageText, leftPos + 228, topPos + 57, 0xFFFFFF);
-        graphics.drawCenteredString(font, Component.translatable("gui.touhou_little_maid.monster_type.title"), leftPos + 147, topPos + 57, 0xFFFFFF);
+        graphics.centeredText(font, pageText, leftPos + 228, topPos + 57, 0xFFFFFFFF);
+        graphics.centeredText(font, Component.translatable("gui.touhou_little_maid.monster_type.title"), leftPos + 147, topPos + 57, 0xFFFFFFFF);
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTicks, int x, int y) {
+    protected void renderBg(GuiGraphicsExtractor graphics, float partialTicks, int x, int y) {
         super.renderBg(graphics, partialTicks, x, y);
-        graphics.blit(BG, leftPos + 80, topPos + 28, 0, 0, imageWidth, 137);
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, BG, leftPos + 80, topPos + 28, 0, 0, imageWidth, 137, 256, 256);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.getMinecraft().player != null) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+                int modifiers = event.modifiers();
+        if (keyCode == InputConstants.KEY_ESCAPE && this.getMinecraft().player != null) {
             this.getMinecraft().player.closeContainer();
         }
-        return this.inputField.keyPressed(keyCode, scanCode, modifiers) || this.inputField.canConsumeInput() || super.keyPressed(keyCode, scanCode, modifiers);
+        return this.inputField.keyPressed(event) || this.inputField.canConsumeInput() || super.keyPressed(event);
     }
 
     @Override
     public void onClose() {
-        PacketDistributor.sendToServer(new SetAttackListPackage(this.getMaid().getId(), this.attackGroups));
+        ClientPacketDistributor.sendToServer(new SetAttackListPackage(this.getMaid().getId(), this.attackGroups));
         super.onClose();
     }
 
-    public Map<ResourceLocation, MonsterType> getAttackGroups() {
+    public Map<Identifier, MonsterType> getAttackGroups() {
         return attackGroups;
     }
 }

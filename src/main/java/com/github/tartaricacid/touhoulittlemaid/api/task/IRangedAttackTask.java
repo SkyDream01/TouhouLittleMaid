@@ -51,7 +51,10 @@ public interface IRangedAttackTask extends IAttackTask {
      */
     static boolean targetConditionsTest(EntityMaid maid, LivingEntity target, ModConfigSpec.IntValue configRange) {
         TARGET_CONDITIONS.range(configRange.get());
-        return TARGET_CONDITIONS.test(maid, target);
+        if (maid.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            return TARGET_CONDITIONS.test(serverLevel, maid, target);
+        }
+        return false;
     }
 
     /**

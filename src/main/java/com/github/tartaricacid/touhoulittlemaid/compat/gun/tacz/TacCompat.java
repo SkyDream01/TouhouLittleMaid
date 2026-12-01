@@ -14,19 +14,17 @@ import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.builder.ILoopType
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.event.predicate.AnimationEvent;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.ILocationModel;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 
 import javax.annotation.Nullable;
 
 public class TacCompat {
-    public static final ResourceLocation MINIGUN_ID = ResourceLocation.fromNamespaceAndPath("tacz", "minigun");
+    public static final Identifier MINIGUN_ID = Identifier.fromNamespaceAndPath("tacz", "minigun");
     private static final String TACZ_ID = "tacz";
     private static boolean INSTALLED = false;
 
@@ -56,7 +54,7 @@ public class TacCompat {
     }
 
     @Nullable
-    public static ResourceLocation getGunId(ItemStack stack) {
+    public static Identifier getGunId(ItemStack stack) {
         if (INSTALLED) {
             return TacInnerCompat.getGunId(stack);
         }
@@ -83,7 +81,6 @@ public class TacCompat {
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static boolean onHoldGun(IMaid maid, @Nullable ModelRendererWrapper armLeft, @Nullable ModelRendererWrapper armRight) {
         if (INSTALLED) {
             return GunBaseAnimation.onHoldGun(maid, armLeft, armRight);
@@ -91,22 +88,19 @@ public class TacCompat {
         return false;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static void addItemTranslate(PoseStack matrixStack, ItemStack itemStack, boolean isLeft) {
         if (INSTALLED) {
             GunMaidRender.addItemTranslate(matrixStack, itemStack, isLeft);
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    public static void renderBackGun(PoseStack matrixStack, MultiBufferSource bufferIn, int packedLightIn, ItemStack stack, IMaid maid) {
+    public static void renderBackGun(PoseStack matrixStack, SubmitNodeCollector bufferIn, int packedLightIn, ItemStack stack, IMaid maid) {
         if (INSTALLED) {
             GunMaidRender.renderBackGun(matrixStack, bufferIn, packedLightIn, stack, maid);
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    public static void renderBackGun(ItemStack offhandItem, ILocationModel geoModel, IMaid maid, PoseStack poseStack, MultiBufferSource bufferIn, int packedLight) {
+    public static void renderBackGun(ItemStack offhandItem, ILocationModel geoModel, IMaid maid, PoseStack poseStack, SubmitNodeCollector bufferIn, int packedLight) {
         if (INSTALLED && isGun(offhandItem)) {
             poseStack.pushPose();
             GunMaidRender.renderBackGun(offhandItem, geoModel, maid, poseStack, bufferIn, packedLight);
@@ -114,7 +108,6 @@ public class TacCompat {
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     @Nullable
     public static PlayState playGunMainAnimation(IMaid maid, AnimationEvent<GeckoMaidEntity<?>> event, String animationName, ILoopType loopType) {
         if (INSTALLED && isGun(maid.asEntity().getMainHandItem())) {
@@ -123,7 +116,6 @@ public class TacCompat {
         return null;
     }
 
-    @OnlyIn(Dist.CLIENT)
     @Nullable
     public static PlayState playGunHoldAnimation(ItemStack mainHandItem, AnimationEvent<GeckoMaidEntity<?>> event) {
         if (INSTALLED && isGun(mainHandItem)) {

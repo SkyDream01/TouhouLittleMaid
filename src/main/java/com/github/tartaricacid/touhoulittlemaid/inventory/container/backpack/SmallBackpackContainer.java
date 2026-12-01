@@ -4,7 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.inventory.container.MaidMainCont
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.SlotItemHandler;
 
 public class SmallBackpackContainer extends MaidMainContainer {
     public static final MenuType<SmallBackpackContainer> TYPE = IMenuTypeExtension.create((windowId, inv, data) -> new SmallBackpackContainer(windowId, inv, data.readInt()));

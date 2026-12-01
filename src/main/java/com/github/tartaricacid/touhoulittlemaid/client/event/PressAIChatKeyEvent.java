@@ -9,16 +9,14 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.settings.KeyModifier;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
-@OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(value = Dist.CLIENT)
 public class PressAIChatKeyEvent {
     @SubscribeEvent
@@ -30,16 +28,16 @@ public class PressAIChatKeyEvent {
             }
             Minecraft.getInstance().options.keyChat.consumeClick();
             // 先通过服务端鉴权，然后发送同步信息后再打开客户端界面
-            PacketDistributor.sendToServer(new OpenMaidAIChatPacket(maid));
+            ClientPacketDistributor.sendToServer(new OpenMaidAIChatPacket(maid));
         }
     }
 
     @SuppressWarnings("removal")
     private static boolean keyIsMatch(InputEvent.Key event) {
         KeyMapping keyChat = Minecraft.getInstance().options.keyChat;
-        return event.getAction() == GLFW.GLFW_PRESS
-               && keyChat.matches(event.getKey(), event.getScanCode())
-               && keyChat.getKeyModifier().equals(KeyModifier.getActiveModifier());
+        return event.getAction() == InputConstants.PRESS
+               && keyChat.matches(event.getKeyEvent())
+               ;
     }
 
     @Nullable
@@ -67,11 +65,11 @@ public class PressAIChatKeyEvent {
     private static boolean isInGame() {
         Minecraft mc = Minecraft.getInstance();
         // 不能是加载界面
-        if (mc.getOverlay() != null) {
+        if (mc.gui.overlay() != null) {
             return false;
         }
         // 不能打开任何 GUI
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             return false;
         }
         // 当前窗口捕获鼠标操作

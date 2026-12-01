@@ -5,25 +5,24 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
-import net.neoforged.neoforge.network.PacketDistributor;
-import org.lwjgl.glfw.GLFW;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
-@OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(value = Dist.CLIENT)
 public class DismountBroomKey {
+    private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("touhou_little_maid", "main"));
     public static final KeyMapping DISMOUNT_KEY = new KeyMapping("key.touhou_little_maid.dismount.desc",
             KeyConflictContext.IN_GAME,
             KeyModifier.NONE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_C,
-            "key.category.touhou_little_maid");
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_C,
+            CATEGORY);
 
     @SubscribeEvent
     public static void onDismountPress(InputEvent.Key event) {
@@ -36,26 +35,24 @@ public class DismountBroomKey {
                 return;
             }
             DISMOUNT_KEY.consumeClick();
-            if (event.getAction() == GLFW.GLFW_RELEASE) {
-                PacketDistributor.sendToServer(new DismountPackage(DismountPackage.DISMOUNT_BROOM));
+            if (event.getAction() == InputConstants.RELEASE) {
+                ClientPacketDistributor.sendToServer(new DismountPackage(DismountPackage.DISMOUNT_BROOM));
             }
         }
     }
 
-    @SuppressWarnings("removal")
     private static boolean keyIsMatch(InputEvent.Key event) {
-        return DISMOUNT_KEY.matches(event.getKey(), event.getScanCode())
-                && DISMOUNT_KEY.getKeyModifier().equals(KeyModifier.getActiveModifier());
+        return DISMOUNT_KEY.matches(event.getKeyEvent());
     }
 
     private static boolean isInGame() {
         Minecraft mc = Minecraft.getInstance();
         // 不能是加载界面
-        if (mc.getOverlay() != null) {
+        if (mc.gui.overlay() != null) {
             return false;
         }
         // 不能打开任何 GUI
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             return false;
         }
         // 当前窗口捕获鼠标操作

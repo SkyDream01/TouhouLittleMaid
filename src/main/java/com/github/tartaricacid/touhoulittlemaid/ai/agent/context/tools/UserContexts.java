@@ -88,7 +88,8 @@ public final class UserContexts {
                 return EMPTY;
             }
             java.util.List<String> names = com.google.common.collect.Lists.newArrayList();
-            owner.getArmorSlots().forEach(stack -> {
+            java.util.List.of(net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET).forEach(slot -> {
+                net.minecraft.world.item.ItemStack stack = owner.getItemBySlot(slot);
                 if (!stack.isEmpty()) {
                     names.add(ITEM_AND_COUNT_FORMAT.formatted(stack.getDisplayName().getString(), stack.getCount()));
                 }

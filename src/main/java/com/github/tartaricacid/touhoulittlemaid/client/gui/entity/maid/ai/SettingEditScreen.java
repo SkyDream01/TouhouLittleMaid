@@ -13,7 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.message.ai.SaveMaidAIDat
 import com.github.tartaricacid.touhoulittlemaid.util.EntityCacheUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -23,12 +23,15 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
+import org.lwjgl.sdl.SDLDialog;
+import org.lwjgl.sdl.SDL_DialogFileCallback;
+import org.lwjgl.sdl.SDL_DialogFileFilter;
+import org.lwjgl.system.MemoryUtil;
+
+import java.nio.ByteBuffer;
 
 import javax.annotation.Nullable;
 import java.io.File;
@@ -40,6 +43,7 @@ import java.util.concurrent.ExecutionException;
 
 import static com.github.tartaricacid.touhoulittlemaid.client.event.SpecialMaidRenderEvent.EASTER_EGG_MODEL;
 import static com.github.tartaricacid.touhoulittlemaid.util.EntityCacheUtil.clearMaidDataResidue;
+import net.minecraft.world.entity.EntitySpawnReason;
 
 public class SettingEditScreen extends Screen {
     private static final long MAX_TIP_TIME = 2000;
@@ -76,17 +80,18 @@ public class SettingEditScreen extends Screen {
         this.ownerName.setMaxLength(128);
         this.ownerName.setResponder(s -> manager.ownerName = s);
 
-        this.customSetting = this.addRenderableWidget(new MultiLineEditBox(font,
-                posX, 70, boxWidth, this.height - 100,
-                Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.edit"),
-                Component.literal("Custom Setting Box")));
+        this.customSetting = this.addRenderableWidget(MultiLineEditBox.builder()
+                .setX(posX)
+                .setY(70)
+                .setPlaceholder(Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.edit"))
+                .build(font, boxWidth, this.height - 100, Component.literal("Custom Setting Box")));
         this.customSetting.setValue(manager.customSetting);
         this.customSetting.setCharacterLimit(4096);
         this.customSetting.setValueListener(s -> manager.customSetting = s);
 
         MutableComponent export = Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.export");
         this.addRenderableWidget(new FlatColorButton(posX + 265, ownerName.getY(), 128, 20, export,
-                b -> exportSetting(export)));
+                b -> exportSetting()));
 
         this.addRenderableWidget(new FlatColorButton(posX + 265, customSetting.getY(), 128, 20,
                 Component.translatable("selectWorld.edit.save"), b -> {
@@ -104,29 +109,86 @@ public class SettingEditScreen extends Screen {
                 Component.translatable("gui.back"), b -> this.onClose()));
     }
 
-    private void exportSetting(MutableComponent export) {
-        try (MemoryStack memoryStack = MemoryStack.stackPush()) {
-            String title = export.getString();
-            String defaultFileName = "%s.yml".formatted(this.maid.getName().getString());
-            String path = SettingReader.getSettingsFolder().resolve(defaultFileName).toString();
-            String fileFilter = Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.export.format").getString();
+    // ---- SDL 文件对话框资源：异步回调期间必须保持强引用，回调触发后再释放 ----
+    @Nullable
+    private static SDL_DialogFileCallback saveDialogCallback;
+    @Nullable
+    private static SDL_DialogFileFilter.Buffer saveDialogFilters;
+    @Nullable
+    private static ByteBuffer dialogFilterName;
+    @Nullable
+    private static ByteBuffer dialogFilterPattern;
+    @Nullable
+    private static ByteBuffer dialogDefaultPath;
 
-            PointerBuffer filterPattern = memoryStack.mallocPointer(1);
-            filterPattern.put(memoryStack.UTF8("*.yml"));
-            filterPattern.flip();
+    private void exportSetting() {
+        // 26.3 随 GLFW 一并移除了 tinyfd（Mojang 的 LWJGL 模块清单里已无 lwjgl-tinyfd），
+        // 文件对话框改用 SDL3（lwjgl-sdl）。注意：SDL 的对话框 API 不支持自定义标题。
+        String defaultFileName = "%s.yml".formatted(this.maid.getName().getString());
+        String defaultPath = SettingReader.getSettingsFolder().resolve(defaultFileName).toString();
+        String filterName = Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.export.format").getString();
 
-            String result = TinyFileDialogs.tinyfd_saveFileDialog(title, path, filterPattern, fileFilter);
-            if (StringUtils.isBlank(result)) {
-                return;
+        if (saveDialogCallback != null) {
+            return;
+        }
+        dialogFilterName = MemoryUtil.memUTF8(filterName);
+        dialogFilterPattern = MemoryUtil.memUTF8("*.yml");
+        dialogDefaultPath = MemoryUtil.memUTF8(defaultPath);
+        saveDialogFilters = SDL_DialogFileFilter.calloc(1);
+        saveDialogFilters.name(dialogFilterName).pattern(dialogFilterPattern);
+
+        saveDialogCallback = SDL_DialogFileCallback.create((userdata, filelist, filter) -> {
+            // 回调可能来自 SDL 自己的线程：此处只读取指针，随后切回客户端线程再动游戏状态
+            String chosen = null;
+            if (filelist != MemoryUtil.NULL) {
+                long first = MemoryUtil.memGetAddress(filelist);
+                if (first != MemoryUtil.NULL) {
+                    chosen = MemoryUtil.memUTF8(first);
+                }
             }
+            String result = chosen;
+            Minecraft.getInstance().schedule(() -> {
+                freeDialogResources();
+                if (StringUtils.isNotBlank(result)) {
+                    this.saveSettingFile(result);
+                }
+            });
+        });
+        SDLDialog.SDL_ShowSaveFileDialog(saveDialogCallback, Minecraft.getInstance().getWindow().handle(),
+                MemoryUtil.NULL, saveDialogFilters, dialogDefaultPath);
+    }
 
-            File exportFile = new File(result);
+    private static void freeDialogResources() {
+        if (saveDialogCallback != null) {
+            saveDialogCallback.free();
+            saveDialogCallback = null;
+        }
+        if (saveDialogFilters != null) {
+            saveDialogFilters.free();
+            saveDialogFilters = null;
+        }
+        dialogFilterName = freeBuffer(dialogFilterName);
+        dialogFilterPattern = freeBuffer(dialogFilterPattern);
+        dialogDefaultPath = freeBuffer(dialogDefaultPath);
+    }
+
+    @Nullable
+    private static ByteBuffer freeBuffer(@Nullable ByteBuffer buffer) {
+        if (buffer != null) {
+            MemoryUtil.memFree(buffer);
+        }
+        return null;
+    }
+
+    private void saveSettingFile(String path) {
+        try {
+            File exportFile = new File(path);
             MetaData metaData = getMetaData();
             CharacterSetting setting = new CharacterSetting(metaData, this.customSetting.getValue());
             setting.save(exportFile);
 
             if (this.getMinecraft().player != null) {
-                Component tip = Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.export.success", result)
+                Component tip = Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.export.success", path)
                         .withStyle(ChatFormatting.GRAY);
                 this.getMinecraft().player.sendSystemMessage(tip);
             }
@@ -147,26 +209,26 @@ public class SettingEditScreen extends Screen {
     }
 
     @Override
-    public void resize(Minecraft mc, int pWidth, int pHeight) {
+    public void resize(int pWidth, int pHeight) {
         String ownerNameValue = this.ownerName.getValue();
         String customSettingValue = this.customSetting.getValue();
-        super.resize(mc, pWidth, pHeight);
+        super.resize(pWidth, pHeight);
         this.ownerName.setValue(ownerNameValue);
         this.customSetting.setValue(customSettingValue);
     }
 
     @Override
-    public boolean mouseReleased(double x, double y, int button) {
-        return super.mouseReleased(x, y, button) || this.customSetting.mouseReleased(x, y, button);
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        return super.mouseReleased(event) || this.customSetting.mouseReleased(event);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        super.render(graphics, mouseX, mouseY, partialTicks);
-        graphics.drawString(font, Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.owner_name"),
-                ownerName.getX() + 2, ownerName.getY() - 12, 0xFFFFFF);
-        graphics.drawString(font, Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.custom_setting"),
-                customSetting.getX() + 2, customSetting.getY() - 12, 0xFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
+        graphics.text(font, Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.owner_name"),
+                ownerName.getX() + 2, ownerName.getY() - 12, 0xFFFFFFFF);
+        graphics.text(font, Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.custom_setting"),
+                customSetting.getX() + 2, customSetting.getY() - 12, 0xFFFFFFFF);
         drawMaid(graphics, customSetting.getX() + customSetting.getWidth() + 73, customSetting.getY() + 96, maid);
 
         long time = System.currentTimeMillis() - this.tipTimestamp;
@@ -174,12 +236,12 @@ public class SettingEditScreen extends Screen {
             double value = (double) (time) / MAX_TIP_TIME * Math.PI;
             int alpha = (int) (Math.sin(value) * 0xFF);
             alpha = Mth.clamp(alpha, 15, 240);
-            graphics.drawCenteredString(font, Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.saved"),
+            graphics.centeredText(font, Component.translatable("gui.touhou_little_maid.button.maid_ai_chat_config.edit_custom_setting.saved"),
                     customSetting.getX() + customSetting.getWidth() + 73, customSetting.getY() - 12, (alpha << 24) + 0xFF1111);
         }
     }
 
-    private void drawMaid(GuiGraphics graphics, int posX, int posY, EntityMaid rawMaid) {
+    private void drawMaid(GuiGraphicsExtractor graphics, int posX, int posY, EntityMaid rawMaid) {
         Level world = getMinecraft().level;
         if (world == null) {
             return;
@@ -193,8 +255,10 @@ public class SettingEditScreen extends Screen {
         EntityMaid maid;
         try {
             maid = (EntityMaid) EntityCacheUtil.ENTITY_CACHE.get(EntityMaid.TYPE, () -> {
-                Entity e = EntityMaid.TYPE.create(world);
-                return Objects.requireNonNullElseGet(e, () -> new EntityMaid(world));
+                Entity e = EntityMaid.TYPE.create(world, EntitySpawnReason.NATURAL);
+                EntityMaid result = (EntityMaid) Objects.requireNonNullElseGet(e, () -> new EntityMaid(world));
+                result.setId(-1);
+                return result;
             });
         } catch (ExecutionException | ClassCastException e) {
             e.fillInStackTrace();
@@ -210,7 +274,7 @@ public class SettingEditScreen extends Screen {
         // 女仆换皮肤界面需要指定 YSM 渲染为空
         maid.setIsYsmModel(false);
         float renderItemScale = modelInfo.getRenderItemScale();
-        InventoryScreen.renderEntityInInventoryFollowsMouse(
+        InventoryScreen.extractEntityInInventoryFollowsMouse(
                 graphics,
                 posX - 45,
                 posY - 45,
@@ -232,11 +296,11 @@ public class SettingEditScreen extends Screen {
     public void onClose() {
         if (this.minecraft != null) {
             Screen screen = Objects.requireNonNullElse(this.parent, new AIChatScreen(this.maid));
-            this.minecraft.setScreen(screen);
+            this.minecraft.setScreenAndShow(screen);
         }
     }
 
     private void saveConfig() {
-        PacketDistributor.sendToServer(new SaveMaidAIDataPackage(this.maid.getId(), this.manager));
+        ClientPacketDistributor.sendToServer(new SaveMaidAIDataPackage(this.maid.getId(), this.manager));
     }
 }

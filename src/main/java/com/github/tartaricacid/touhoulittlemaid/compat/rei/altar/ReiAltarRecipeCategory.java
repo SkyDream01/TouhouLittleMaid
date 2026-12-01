@@ -15,19 +15,19 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class ReiAltarRecipeCategory implements DisplayCategory<ReiAltarRecipeDisplay> {
     private static final MutableComponent TITLE = Component.translatable("jei.touhou_little_maid.altar_craft.title");
-    private static final ResourceLocation ALTAR_ICON = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/altar_icon.png");
-    private static final ResourceLocation POWER_ICON = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/entity/power_point.png");
+    private static final Identifier ALTAR_ICON = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/altar_icon.png");
+    private static final Identifier POWER_ICON = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/entity/power_point.png");
     private final Renderer icon;
 
     public ReiAltarRecipeCategory() {
-        this.icon = (graphics, bounds, mouseX, mouseY, delta) -> graphics.blit(ALTAR_ICON, bounds.x, bounds.y, 0, 0, 16, 16, 16, 16);
+        this.icon = (graphics, bounds, mouseX, mouseY, delta) -> graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, ALTAR_ICON, bounds.x, bounds.y, 0, 0, 16, 16, 16, 16, 256, 256);
     }
 
     @Override
@@ -74,13 +74,11 @@ public class ReiAltarRecipeCategory implements DisplayCategory<ReiAltarRecipeDis
         widgets.add(Widgets.createSlot(new Point(startX + 140 - 5, startY + 5)).entries(display.getOutputEntries().get(0)).markOutput());
 
         widgets.add(Widgets.createTexturedWidget(POWER_ICON, startX + 72, startY + 38, 32, 0, 16, 16, 64, 64));
-        widgets.add(Widgets.withTranslate(Widgets.createDrawableWidget((guiGraphics, mouseX, mouseY, v) -> {
-            guiGraphics.drawString(font, result, 0, 0, darkGray, false);
-        }), startX + (int) ((bounds.getWidth() - font.width(result)) / 2.0f), startY + 85, 0));
-
-        widgets.add(Widgets.withTranslate(Widgets.createDrawableWidget((guiGraphics, mouseX, mouseY, v) -> {
-            guiGraphics.drawString(font, String.format("×%.2f", display.getPowerCost()), 0, 0, darkGray, false);
-        }), startX + 65, startY + 55, 0));
+        widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) -> {
+            int x = startX + (bounds.getWidth() - font.width(result)) / 2;
+            graphics.text(font, result, x, startY + 85, darkGray, false);
+            graphics.text(font, String.format("×%.2f", display.getPowerCost()), startX + 65, startY + 55, darkGray, false);
+        }));
 
         return widgets;
     }

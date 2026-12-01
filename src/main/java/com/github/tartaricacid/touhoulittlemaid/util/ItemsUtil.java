@@ -1,5 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.util;
 
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.InventoryView;
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidRequestItemEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -9,16 +10,16 @@ import com.google.common.base.Preconditions;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemHandlerHelper;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
@@ -35,8 +36,8 @@ public final class ItemsUtil {
         for (int i = startIndex; i < endIndex; i++) {
             ItemStack stackInSlot = itemHandler.getStackInSlot(i);
             ItemStack extractItem = itemHandler.extractItem(i, stackInSlot.getCount(), false);
-            if (!extractItem.isEmpty()) {
-                entity.spawnAtLocation(extractItem);
+            if (!extractItem.isEmpty() && entity.level() instanceof ServerLevel serverLevel) {
+                entity.spawnAtLocation(serverLevel, extractItem);
             }
         }
     }
@@ -80,7 +81,7 @@ public final class ItemsUtil {
         }
 
         // 如果没找到，并且 handler 是 MaidInvWrapper，就触发事件请求物品后再找一次
-        if (!(handler instanceof MaidInvWrapper maidInv) || maidInv.getMaid().level.isClientSide) {
+        if (!(handler instanceof MaidInvWrapper maidInv) || maidInv.getMaid().level.isClientSide()) {
             return -1;
         }
 
@@ -184,7 +185,7 @@ public final class ItemsUtil {
      * 获取物品Id
      */
     public static String getItemId(Item item) {
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
+        Identifier key = BuiltInRegistries.ITEM.getKey(item);
         Preconditions.checkNotNull(key);
         return key.toString();
     }
@@ -194,8 +195,8 @@ public final class ItemsUtil {
      * 获取物品
      */
     public static ItemStack getItemStack(String itemId) {
-        ResourceLocation resourceLocation = ResourceLocation.parse(itemId);
-        Item value = BuiltInRegistries.ITEM.get(resourceLocation);
+        Identifier id = Identifier.parse(itemId);
+        Item value = BuiltInRegistries.ITEM.getValue(id);
         return new ItemStack(value);
     }
 
@@ -216,7 +217,7 @@ public final class ItemsUtil {
      */
     public static boolean canItemInsert(Player player, ItemStack testStack) {
         // 获取玩家主背包的物品处理器（与giveItemToPlayer使用相同的包装器）
-        IItemHandler inventory = new PlayerMainInvWrapper(player.getInventory());
+        IItemHandler inventory = InventoryView.main(player.getInventory());
 
         // 遍历所有背包槽位
         for (int i = 0; i < inventory.getSlots(); i++) {

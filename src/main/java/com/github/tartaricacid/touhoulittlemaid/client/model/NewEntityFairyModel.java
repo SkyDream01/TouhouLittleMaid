@@ -4,19 +4,19 @@ package com.github.tartaricacid.touhoulittlemaid.client.model;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockPart;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.SimpleBedrockModel;
-import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 import java.io.InputStream;
 
-public class NewEntityFairyModel extends SimpleBedrockModel<EntityFairy> {
+public class NewEntityFairyModel extends SimpleBedrockModel<LivingEntityRenderState> {
     // 为了别的模组兼容，暂时保留
     @Deprecated
-    public static ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "main"), "new_fairy");
+    public static ModelLayerLocation LAYER = new ModelLayerLocation(Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "main"), "new_fairy");
 
     private final BedrockPart head;
     private final BedrockPart blink;
@@ -40,27 +40,18 @@ public class NewEntityFairyModel extends SimpleBedrockModel<EntityFairy> {
     }
 
     @Override
-    public void setupAnim(EntityFairy entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        head.xRot = headPitch * 0.017453292F;
-        head.yRot = netHeadYaw * 0.017453292F;
+    public void setupAnim(LivingEntityRenderState state) {
+        float ageInTicks = state.ageInTicks;
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
         armLeft.zRot = Mth.cos(ageInTicks * 0.05f) * 0.05f - 0.4f;
         armRight.zRot = -Mth.cos(ageInTicks * 0.05f) * 0.05f + 0.4f;
-        if (entityIn.onGround()) {
-            legLeft.xRot = Mth.cos(limbSwing * 0.67f) * 0.3f * limbSwingAmount;
-            legRight.xRot = -Mth.cos(limbSwing * 0.67f) * 0.3f * limbSwingAmount;
-            armLeft.xRot = -Mth.cos(limbSwing * 0.67f) * 0.7F * limbSwingAmount;
-            armRight.xRot = Mth.cos(limbSwing * 0.67f) * 0.7F * limbSwingAmount;
-            wingLeft.yRot = -Mth.cos(ageInTicks * 0.3f) * 0.2f + 1.0f;
-            wingRight.yRot = Mth.cos(ageInTicks * 0.3f) * 0.2f - 1.0f;
-        } else {
-            legLeft.xRot = 0f;
-            legRight.xRot = 0f;
-            armLeft.xRot = -0.17453292F;
-            armRight.xRot = -0.17453292F;
-            head.xRot = head.xRot - 8 * 0.017453292F;
-            wingLeft.yRot = -Mth.cos(ageInTicks * 0.5f) * 0.4f + 1.2f;
-            wingRight.yRot = Mth.cos(ageInTicks * 0.5f) * 0.4f - 1.2f;
-        }
+        legLeft.xRot = Mth.cos(limbSwing * 0.67f) * 0.3f * limbSwingAmount;
+        legRight.xRot = -Mth.cos(limbSwing * 0.67f) * 0.3f * limbSwingAmount;
+        armLeft.xRot = -Mth.cos(limbSwing * 0.67f) * 0.7F * limbSwingAmount;
+        armRight.xRot = Mth.cos(limbSwing * 0.67f) * 0.7F * limbSwingAmount;
+        wingLeft.yRot = -Mth.cos(ageInTicks * 0.3f) * 0.2f + 1.0f;
+        wingRight.yRot = Mth.cos(ageInTicks * 0.3f) * 0.2f - 1.0f;
         float remainder = ageInTicks % 60;
         // 0-10 显示眨眼贴图
         blink.visible = (55 < remainder && remainder < 60);

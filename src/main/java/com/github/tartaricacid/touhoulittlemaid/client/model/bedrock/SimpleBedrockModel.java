@@ -4,11 +4,11 @@ import com.github.tartaricacid.simplebedrockmodel.client.bedrock.AbstractBedrock
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockPart;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.pojo.BedrockModelPOJO;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.pojo.BedrockVersion;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 import java.io.InputStream;
 
-public class SimpleBedrockModel<T extends Entity> extends AbstractBedrockEntityModel<T> {
+public class SimpleBedrockModel<T extends EntityRenderState> extends AbstractBedrockEntityModel<T> {
     public static final BedrockPart EMPTY = new BedrockPart();
 
     public SimpleBedrockModel(InputStream stream) {
@@ -19,8 +19,12 @@ public class SimpleBedrockModel<T extends Entity> extends AbstractBedrockEntityM
         super(pojo, version);
     }
 
+    public SimpleBedrockModel() {
+        super();
+    }
+
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(T entity) {
     }
 
     public BedrockPart getPart(String partName) {

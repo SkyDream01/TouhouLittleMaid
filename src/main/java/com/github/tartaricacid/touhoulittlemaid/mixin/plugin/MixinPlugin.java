@@ -1,13 +1,12 @@
 package com.github.tartaricacid.touhoulittlemaid.mixin.plugin;
 
 import com.github.tartaricacid.touhoulittlemaid.compat.invtweaks.InvTweaksCompat;
-import com.google.common.collect.Lists;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLEnvironment;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -36,11 +35,7 @@ public class MixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public List<String> getMixins() {
-        if (InvTweaksCompat.isInstalled() && FMLEnvironment.dist == Dist.CLIENT) {
-            return Lists.newArrayList("client.compat.InvTweaksMixin");
-        } else {
-            return null;
-        }
+        return null;
     }
 
     @Override

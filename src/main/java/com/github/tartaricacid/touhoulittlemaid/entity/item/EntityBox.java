@@ -1,8 +1,10 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.Registries;
+
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -13,14 +15,19 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
+
+import javax.annotation.Nullable;
 
 public class EntityBox extends Entity {
     public static final int FIRST_STAGE = 0;
@@ -30,11 +37,11 @@ public class EntityBox extends Entity {
     private static final EntityDataAccessor<Integer> OPEN_STAGE = SynchedEntityData.defineId(EntityBox.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> TEXTURE_INDEX = SynchedEntityData.defineId(EntityBox.class, EntityDataSerializers.INT);
     public static final EntityType<EntityBox> TYPE = EntityType.Builder.<EntityBox>of(EntityBox::new, MobCategory.MISC)
-            .sized(2.0f, 2.0f).clientTrackingRange(10).build("box");
+            .sized(2.0f, 2.0f).clientTrackingRange(10).build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("touhou_little_maid", "box")));
     private static final String STAGE_TAG = "OpenStage";
     private static final String TEXTURE_TAG = "TextureIndex";
 
-    // 用于第二阶段蛋糕盒动画计算的变量
+    // 鐢ㄤ簬绗簩闃舵铔嬬硶鐩掑姩鐢昏绠楃殑鍙橀噺
     public long thirdStageTimeStamp = 0L;
     private int thirdStageTicks = 0;
 
@@ -45,6 +52,11 @@ public class EntityBox extends Entity {
 
     public EntityBox(Level worldIn) {
         this(TYPE, worldIn);
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        return false;
     }
 
     @Override
@@ -67,19 +79,19 @@ public class EntityBox extends Entity {
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         this.addStageChange();
         if (this.getOpenStage() == SECOND_STAGE) {
             this.playSound(InitSounds.BOX_OPEN.get(), 3.0f, 1.0f);
-            return InteractionResult.sidedSuccess(level().isClientSide);
+            return InteractionResult.SUCCESS;
         }
         if (this.getOpenStage() == THIRD_STAGE) {
             this.thirdStageTimeStamp = System.currentTimeMillis();
             this.playSound(InitSounds.BOX_OPEN.get(), 3.0f, 1.0f);
-            return InteractionResult.sidedSuccess(level().isClientSide);
+            return InteractionResult.SUCCESS;
         }
         this.playSound(InitSounds.BOX_OPEN.get(), 3.0f, 2.0f);
-        return InteractionResult.sidedSuccess(level().isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -89,23 +101,19 @@ public class EntityBox extends Entity {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
-        if (compound.contains(STAGE_TAG)) {
-            setOpenStage(compound.getInt(STAGE_TAG));
-        }
-        if (compound.contains(TEXTURE_TAG)) {
-            setTextureIndex(compound.getInt(TEXTURE_TAG));
-        }
+    protected void readAdditionalSaveData(ValueInput input) {
+        setOpenStage(input.getIntOr(STAGE_TAG, 0));
+        setTextureIndex(input.getIntOr(TEXTURE_TAG, 0));
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
-        compound.putInt(STAGE_TAG, getOpenStage());
-        compound.putInt(TEXTURE_TAG, getTextureIndex());
+    protected void addAdditionalSaveData(ValueOutput output) {
+        output.putInt(STAGE_TAG, getOpenStage());
+        output.putInt(TEXTURE_TAG, getTextureIndex());
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(@Nullable Entity other) {
         return this.isAlive();
     }
 
@@ -137,25 +145,28 @@ public class EntityBox extends Entity {
     private void addStageChange() {
         this.setOpenStage(this.getOpenStage() + 1);
         if (this.getOpenStage() > THIRD_STAGE) {
-            this.kill();
+            if (this.level instanceof ServerLevel serverLevel) {
+                this.kill(serverLevel);
+            } else {
+                this.discard();
+            }
         }
     }
 
     @Override
-    public void kill() {
-        if (this.level instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 0.25, this.getZ(),
-                    20, 1, 1, 1, 0.2);
-            ResourceKey<LootTable> table = this.getType().getDefaultLootTable();
+    public void kill(ServerLevel serverLevel) {
+        serverLevel.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 0.25, this.getZ(),
+                20, 1, 1, 1, 0.2);
+        this.getType().getDefaultLootTable().ifPresent(table -> {
             LootTable lootTable = serverLevel.getServer().reloadableRegistries().getLootTable(table);
             LootParams.Builder builder = new LootParams.Builder(serverLevel)
                     .withParameter(LootContextParams.THIS_ENTITY, this)
                     .withParameter(LootContextParams.ORIGIN, this.position())
                     .withParameter(LootContextParams.DAMAGE_SOURCE, damageSources().genericKill());
             LootParams params = builder.create(LootContextParamSets.ENTITY);
-            lootTable.getRandomItems(params, 0, this::spawnAtLocation);
-        }
-        super.kill();
+            lootTable.getRandomItems(params, 0, stack -> this.spawnAtLocation(serverLevel, stack));
+        });
+        super.kill(serverLevel);
     }
 
     private void applyInvisibilityEffect(TamableAnimal tameable) {

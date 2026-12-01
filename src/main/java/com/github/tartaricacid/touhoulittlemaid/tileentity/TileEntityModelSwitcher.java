@@ -8,7 +8,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -16,18 +15,21 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import java.util.Set;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
 
 public class TileEntityModelSwitcher extends BlockEntity {
-    public static final BlockEntityType<TileEntityModelSwitcher> TYPE = BlockEntityType.Builder.of(TileEntityModelSwitcher::new, InitBlocks.MODEL_SWITCHER.get()).build(null);
+    public static final BlockEntityType<TileEntityModelSwitcher> TYPE = new BlockEntityType<>(TileEntityModelSwitcher::new, Set.of(InitBlocks.MODEL_SWITCHER.get()));
     public static final String INFO_LIST = "info_list";
     public static final String ENTITY_UUID = "entity_uuid";
     public static final String LIST_INDEX = "list_index";
@@ -41,34 +43,37 @@ public class TileEntityModelSwitcher extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
+    protected void saveAdditional(ValueOutput output) {
         ListTag listTag = new ListTag();
         for (ModeInfo info : infoList) {
             listTag.add(info.serialize());
         }
         getPersistentData().put(INFO_LIST, listTag);
         if (this.uuid != null) {
-            getPersistentData().put(ENTITY_UUID, NbtUtils.createUUID(this.uuid));
+            CompoundTag uuidTag = new CompoundTag();
+            uuidTag.putLong("most", this.uuid.getMostSignificantBits());
+            uuidTag.putLong("least", this.uuid.getLeastSignificantBits());
+            getPersistentData().put(ENTITY_UUID, uuidTag);
         }
         getPersistentData().putInt(LIST_INDEX, this.index);
-        super.saveAdditional(pTag, pRegistries);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
         infoList.clear();
-        ListTag listTag = getPersistentData().getList(INFO_LIST, Tag.TAG_COMPOUND);
+        ListTag listTag = getPersistentData().getListOrEmpty(INFO_LIST);
         for (int i = 0; i < listTag.size(); i++) {
             ModeInfo info = new ModeInfo();
-            info.deserialize(listTag.getCompound(i));
+            info.deserialize(listTag.getCompoundOrEmpty(i));
             infoList.add(info);
         }
-        Tag uuidTag = getPersistentData().get(ENTITY_UUID);
-        if (uuidTag != null) {
-            this.uuid = NbtUtils.loadUUID(uuidTag);
+        if (getPersistentData().contains(ENTITY_UUID)) {
+            CompoundTag uuidTag = getPersistentData().getCompoundOrEmpty(ENTITY_UUID);
+            this.uuid = new UUID(uuidTag.getLongOr("most", 0), uuidTag.getLongOr("least", 0));
         }
-        this.index = getPersistentData().getInt(LIST_INDEX);
+        this.index = getPersistentData().getIntOr(LIST_INDEX, 0);
     }
 
     @Override
@@ -131,7 +136,7 @@ public class TileEntityModelSwitcher extends BlockEntity {
 
     public static class ModeInfo {
         public static final StreamCodec<ByteBuf, ModeInfo> MODE_INFO_STREAM_CODEC = StreamCodec.composite(
-                ResourceLocation.STREAM_CODEC,
+                Identifier.STREAM_CODEC,
                 ModeInfo::getModelId,
                 ByteBufCodecs.STRING_UTF8,
                 ModeInfo::getText,
@@ -139,28 +144,28 @@ public class TileEntityModelSwitcher extends BlockEntity {
                 ModeInfo::getDirection,
                 ModeInfo::new
         );
-        private ResourceLocation modelId;
+        private Identifier modelId;
         private String text;
         private Direction direction;
 
         public ModeInfo() {
         }
 
-        public ModeInfo(ResourceLocation modelId, String text, Direction direction) {
+        public ModeInfo(Identifier modelId, String text, Direction direction) {
             this.modelId = modelId;
             this.text = text;
             this.direction = direction;
         }
 
         public static ModeInfo fromBuf(FriendlyByteBuf buf) {
-            return new ModeInfo(buf.readResourceLocation(), buf.readUtf(), Direction.from2DDataValue(buf.readVarInt()));
+            return new ModeInfo(buf.readIdentifier(), buf.readUtf(), Direction.from2DDataValue(buf.readVarInt()));
         }
 
-        public ResourceLocation getModelId() {
+        public Identifier getModelId() {
             return modelId;
         }
 
-        public void setModelId(ResourceLocation modelId) {
+        public void setModelId(Identifier modelId) {
             this.modelId = modelId;
         }
 
@@ -181,7 +186,7 @@ public class TileEntityModelSwitcher extends BlockEntity {
         }
 
         public void toBuf(FriendlyByteBuf buf) {
-            buf.writeResourceLocation(this.modelId);
+            buf.writeIdentifier(this.modelId);
             buf.writeUtf(this.text);
             buf.writeVarInt(this.direction.get2DDataValue());
         }
@@ -195,9 +200,9 @@ public class TileEntityModelSwitcher extends BlockEntity {
         }
 
         public void deserialize(CompoundTag nbt) {
-            this.modelId = ResourceLocation.parse(nbt.getString("model_id"));
-            this.text = nbt.getString("text");
-            this.direction = Direction.from2DDataValue(nbt.getInt("direction"));
+            this.modelId = Identifier.parse(nbt.getStringOr("model_id", ""));
+            this.text = nbt.getStringOr("text", "");
+            this.direction = Direction.from2DDataValue(nbt.getIntOr("direction", 0));
         }
     }
 

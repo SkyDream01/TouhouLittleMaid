@@ -3,7 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.util;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.wrapper.RangedWrapper;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.RangedWrapper;
 
 import java.util.function.Predicate;
 

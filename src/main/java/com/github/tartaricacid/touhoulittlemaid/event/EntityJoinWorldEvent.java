@@ -9,6 +9,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.message.SyncDataPackage;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.TemptGoal;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Creeper;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -36,7 +37,7 @@ public class EntityJoinWorldEvent {
             var goals = List.copyOf(animal.goalSelector.getAvailableGoals());
             goals.stream().filter(goal -> goal.getGoal() instanceof TemptGoal).findFirst().ifPresent(g -> {
                 if (g.getGoal() instanceof TemptGoal temptGoal) {
-                    MaidTemptGoal maidTemptGoal = new MaidTemptGoal(temptGoal.mob, temptGoal.speedModifier, temptGoal.items, temptGoal.canScare);
+                    MaidTemptGoal maidTemptGoal = new MaidTemptGoal((PathfinderMob) temptGoal.mob, temptGoal.speedModifier, temptGoal.items, temptGoal.canScare);
                     animal.goalSelector.addGoal(g.getPriority(), maidTemptGoal);
                 }
             });

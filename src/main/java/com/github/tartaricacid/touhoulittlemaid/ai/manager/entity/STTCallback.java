@@ -10,14 +10,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.apache.commons.lang3.StringUtils;
 
 import java.net.http.HttpRequest;
 
-@OnlyIn(Dist.CLIENT)
 public class STTCallback implements ResponseCallback<String> {
     private final Player player;
     private final EntityMaid maid;
@@ -39,7 +36,7 @@ public class STTCallback implements ResponseCallback<String> {
     public void onSuccess(String chatText) {
         if (StringUtils.isNotBlank(chatText)) {
             ChatClientInfo clientInfo = ChatClientInfo.fromMaid(this.maid);
-            PacketDistributor.sendToServer(new SendUserChatPackage(maid.getId(), chatText, clientInfo));
+            ClientPacketDistributor.sendToServer(new SendUserChatPackage(maid.getId(), chatText, clientInfo));
             String name = player.getScoreboardName();
             String format = String.format("<%s> %s", name, chatText);
             player.sendSystemMessage(Component.literal(format).withStyle(ChatFormatting.GRAY));

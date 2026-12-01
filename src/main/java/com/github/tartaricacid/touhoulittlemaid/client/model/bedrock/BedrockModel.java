@@ -8,20 +8,21 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.CustomJsAnimationManger;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.HardcodedAnimationManger;
+import com.github.tartaricacid.touhoulittlemaid.client.animation.ScriptEngineHelper;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.inner.IAnimation;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.script.EntityChairWrapper;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.script.EntityMaidWrapper;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.script.ModelRendererWrapper;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.state.MaidRenderState;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.EntityChairRenderer.ChairRenderState;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.CustomPackLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -29,8 +30,7 @@ import javax.script.Invocable;
 import java.util.HashMap;
 import java.util.List;
 
-@OnlyIn(Dist.CLIENT)
-public class BedrockModel<T extends LivingEntity> extends AbstractBedrockEntityModel<T> {
+public class BedrockModel<T extends LivingEntityRenderState> extends AbstractBedrockEntityModel<T> {
     /**
      * 用于自定义动画的变量
      */
@@ -50,34 +50,50 @@ public class BedrockModel<T extends LivingEntity> extends AbstractBedrockEntityM
 
     @Override
     @ParametersAreNonnullByDefault
-    public void setupAnim(T entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (animations != null) {
-            Invocable invocable = (Invocable) CustomJsAnimationManger.NASHORN;
-            if (entityIn instanceof Mob mob) {
+    public void setupAnim(T state) {
+        // Models are shared by all entities using a model ID. Never inherit a previous entity's hidden bones or scale.
+        modelMapWrapper.values().forEach(ModelRendererWrapper::resetPose);
+        if (state instanceof MaidRenderState maidState) {
+            this.animations = maidState.animations;
+            Invocable invocable = (Invocable) ScriptEngineHelper.getEngine();
+            float limbSwing = maidState.limbSwing;
+            float limbSwingAmount = maidState.limbSwingAmount;
+            float ageInTicks = maidState.ageInTicks;
+            float netHeadYaw = maidState.netHeadYaw;
+            float headPitch = maidState.headPitch;
+            if (maidState.entity instanceof Mob mob) {
                 IMaid maid = IMaid.convert(mob);
                 if (maid != null) {
-                    setupMaidAnim(maid, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, invocable);
+                    setupMaidAnim(maid, maidState.attackTime, maidState.riding, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, invocable);
                     // 硬编码动画
                     HardcodedAnimationManger.playMaidAnimation(maid, modelMapWrapper, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
                 }
                 return;
             }
-            if (entityIn instanceof EntityChair) {
-                setupChairAnim((EntityChair) entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, invocable);
+            if (maidState.entity instanceof EntityChair chair) {
+                setupChairAnim(chair, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, invocable);
             }
+        } else if (state instanceof ChairRenderState chairState && chairState.entity != null) {
+            this.animations = chairState.chairAnimations;
+            setupChairAnim(chairState.entity, chairState.walkAnimationPos, chairState.walkAnimationSpeed,
+                    chairState.ageInTicks, chairState.yRot, chairState.xRot, (Invocable) ScriptEngineHelper.getEngine());
         }
     }
 
     @SuppressWarnings("unchecked")
-    private void setupMaidAnim(IMaid entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, Invocable invocable) {
+    private void setupMaidAnim(IMaid entityIn, float attackTime, boolean riding, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, Invocable invocable) {
+        if (animations == null) return;
         try {
             for (Object animation : animations) {
                 if (animation instanceof IAnimation) {
                     ((IAnimation<Mob>) animation).setRotationAngles(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0, entityIn.asEntity(), modelMapWrapper);
                 } else {
                     entityMaidWrapper.setData(entityIn, attackTime, riding);
-                    invocable.invokeMethod(animation, "animation", entityMaidWrapper, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625f, modelMapWrapper);
-                    entityMaidWrapper.clearData();
+                    try {
+                        invocable.invokeMethod(animation, "animation", entityMaidWrapper, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625f, modelMapWrapper);
+                    } finally {
+                        entityMaidWrapper.clearData();
+                    }
                 }
             }
         } catch (Exception e) {
@@ -88,14 +104,18 @@ public class BedrockModel<T extends LivingEntity> extends AbstractBedrockEntityM
 
     @SuppressWarnings("unchecked")
     private void setupChairAnim(EntityChair entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, Invocable invocable) {
+        if (animations == null) return;
         try {
             for (Object animation : animations) {
                 if (animation instanceof IAnimation) {
                     ((IAnimation<EntityChair>) animation).setRotationAngles(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0, entityIn, modelMapWrapper);
                 } else {
                     entityChairWrapper.setData(entityIn);
-                    invocable.invokeMethod(animation, "animation", entityChairWrapper, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625f, modelMapWrapper);
-                    entityChairWrapper.clearData();
+                    try {
+                        invocable.invokeMethod(animation, "animation", entityChairWrapper, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625f, modelMapWrapper);
+                    } finally {
+                        entityChairWrapper.clearData();
+                    }
                 }
             }
         } catch (Exception e) {

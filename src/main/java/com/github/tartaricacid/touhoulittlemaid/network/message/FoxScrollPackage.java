@@ -1,7 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.network.message;
 
-import com.github.tartaricacid.touhoulittlemaid.client.gui.item.FoxScrollScreen;
-import net.minecraft.client.Minecraft;
+import com.github.tartaricacid.touhoulittlemaid.network.ClientPacketHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -9,8 +8,6 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -45,13 +42,8 @@ public record FoxScrollPackage(Map<String, List<FoxScrollData>> data) implements
 
     public static void handle(FoxScrollPackage message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> onHandle(message));
+            context.enqueueWork(() -> ClientPacketHelper.handleClient("com.github.tartaricacid.touhoulittlemaid.client.network.ClientPacketHandlers", "handleFoxScroll", message));
         }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void onHandle(FoxScrollPackage message) {
-        Minecraft.getInstance().setScreen(new FoxScrollScreen(message.data));
     }
 
     @Override

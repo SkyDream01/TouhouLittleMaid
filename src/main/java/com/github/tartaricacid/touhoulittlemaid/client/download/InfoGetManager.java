@@ -19,12 +19,11 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.internal.versions.neoforge.NeoForgeVersion;
+import net.neoforged.neoforge.common.NeoForgeVersion;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -51,8 +50,7 @@ import java.util.concurrent.TimeUnit;
  * @author TartaricAcid
  * @date 2020/1/12 15:32
  **/
-@OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID, value = Dist.CLIENT)
 public class InfoGetManager {
     /**
      * 线路 1，PCL 作者宅魂 Kill 提供的 CDN
@@ -90,11 +88,11 @@ public class InfoGetManager {
 
         map.put("X-Minecraft-Username", user.getName());
         map.put("X-Minecraft-UUID", UndashedUuid.toString(user.getProfileId()));
-        map.put("X-Minecraft-Version", currentVersion.getName());
-        map.put("X-Minecraft-Version-ID", currentVersion.getId());
+        map.put("X-Minecraft-Version", currentVersion.name());
+        map.put("X-Minecraft-Version-ID", currentVersion.id());
         map.put("X-NeoForge-Version", NeoForgeVersion.getVersion());
         map.put("X-TLM-Version", ModList.get().getModFileById(TouhouLittleMaid.MOD_ID).versionString());
-        map.put("User-Agent", "Minecraft Java/" + currentVersion.getName());
+        map.put("User-Agent", "Minecraft Java/" + currentVersion.name());
 
         return map;
     }
@@ -245,34 +243,40 @@ public class InfoGetManager {
         sendDownloadMessage(Component.translatable("gui.touhou_little_maid.resources_download.state.downloading", info.getFileName()));
         // 开始计时
         StopWatch stopWatch = StopWatch.createStarted();
+        TouhouLittleMaid.LOGGER.info("Starting download: {} from {}", info.getFileName(), url);
         // 异步下载
         CompletableFuture downloader = HttpUtil.downloadTo(fileInCache, url, getDownloadHeaders(), PACK_MAX_FILE_SIZE, info, proxy);
         downloader.thenRun(() -> {
             // 如果正常下载完成，停止计时，发送提示，并进行加载
             stopWatch.stop();
+            TouhouLittleMaid.LOGGER.info("Download completed: {} ({} bytes), time: {} ms", info.getFileName(), fileInCache.length(), stopWatch.getTime(TimeUnit.MILLISECONDS));
             sendDownloadMessage(Component.translatable("gui.touhou_little_maid.resources_download.state.downloaded", info.getFileName(), stopWatch.getTime(TimeUnit.MILLISECONDS) / 1000.0));
             try {
                 reloadPack(info, fileInCache, fileInTlmModel);
             } catch (IOException e) {
-                e.fillInStackTrace();
+                TouhouLittleMaid.LOGGER.error("Failed to reload pack after download: {}", info.getFileName(), e);
+                info.setStatus(DownloadStatus.NOT_DOWNLOAD);
             }
         }).exceptionally(error -> {
             // 异常？那么清理相关内容，并打印提示
             stopWatch.stop();
             info.setStatus(DownloadStatus.NOT_DOWNLOAD);
-            TouhouLittleMaid.LOGGER.warn("Failed to download pack file, possibly due to network issues");
+            TouhouLittleMaid.LOGGER.warn("Failed to download pack file {}, possibly due to network issues", info.getFileName(), error);
             return null;
         });
     }
 
     private static void reloadPack(DownloadInfo info, File fileInCache, File fileInTlmModel) throws IOException {
+        TouhouLittleMaid.LOGGER.info("Reloading pack: {} (cache: {} bytes)", info.getFileName(), fileInCache.length());
         // 检查下载文件是否为完整 ZIP 文件
         if (ZipFileCheck.isZipFile(fileInCache)) {
             // 复制到指定模型文件夹，并进行加载
+            TouhouLittleMaid.LOGGER.info("Copying {} to {}", fileInCache.getName(), fileInTlmModel.getParent());
             Files.copy(fileInCache.toPath(), fileInTlmModel.toPath(), StandardCopyOption.REPLACE_EXISTING);
             CustomPackLoader.readModelFromZipFile(fileInTlmModel);
             ServerCustomPackLoader.reloadPacks();
             info.setStatus(DownloadStatus.DOWNLOADED);
+            TouhouLittleMaid.LOGGER.info("Pack {} loaded successfully, status set to DOWNLOADED", info.getFileName());
         } else {
             // 否则提示
             info.setStatus(DownloadStatus.NOT_DOWNLOAD);

@@ -8,7 +8,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.HitResult;
@@ -51,39 +51,39 @@ public abstract class AbstractEntityFromItem extends LivingEntity {
     protected abstract ItemStack getKilledStack();
 
     @Override
-    public boolean hurt(@Nonnull DamageSource source, float amount) {
-        if (!this.level().isClientSide && !this.dead && this.isAlive()) {
+    public boolean hurtServer(ServerLevel level, @Nonnull DamageSource source, float amount) {
+        if (!this.level().isClientSide() && !this.isDeadOrDying() && this.isAlive()) {
             // 如果实体是无敌的
-            if (this.isInvulnerableTo(source)) {
+            if (this.isInvulnerableTo(level, source)) {
                 return false;
             }
             // 应用打掉的逻辑
             if (source.getDirectEntity() instanceof Player) {
-                return applyHitEntityLogic((Player) source.getDirectEntity());
+                return applyHitEntityLogic(level, (Player) source.getDirectEntity());
             }
         }
         return false;
     }
 
-    private boolean applyHitEntityLogic(Player player) {
+    private boolean applyHitEntityLogic(ServerLevel level, Player player) {
         if (player.isShiftKeyDown()) {
             this.ejectPassengers();
             this.playSound(getHitSound(), 1.0f, 1.0f);
             if (player.isCreative() || canKillEntity(player)) {
-                this.killEntity();
+                this.killEntity(level);
             }
         }
         return true;
     }
 
-    private void killEntity() {
+    private void killEntity(ServerLevel level) {
         this.discard();
-        if (this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
+        if (level.getGameRules().get(GameRules.ENTITY_DROPS)) {
             ItemStack itemstack = getKilledStack();
             if (this.hasCustomName()) {
                 itemstack.set(DataComponents.CUSTOM_NAME, this.getCustomName());
             }
-            this.spawnAtLocation(itemstack, 0.0F);
+            this.spawnAtLocation(level, itemstack);
             this.dropExtraItems();
         }
     }
@@ -108,14 +108,14 @@ public abstract class AbstractEntityFromItem extends LivingEntity {
     }
 
     @Override
-    public void kill() {
+    public void kill(ServerLevel level) {
         this.remove(Entity.RemovalReason.KILLED);
         this.gameEvent(GameEvent.ENTITY_DIE);
     }
 
     @Override
     public boolean skipAttackInteraction(Entity entity) {
-        return entity instanceof Player && !this.level.mayInteract((Player) entity, this.blockPosition());
+        return entity instanceof Player && !this.level().mayInteract((Player) entity, this.blockPosition());
     }
 
     @Override
@@ -132,13 +132,13 @@ public abstract class AbstractEntityFromItem extends LivingEntity {
         return false;
     }
 
-    @Override
+
     public void knockback(double strength, double ratioX, double ratioZ) {
         // 不允许被击退效果影响
     }
 
     @Nonnull
-    @Override
+
     public ItemStack getPickedResult(HitResult target) {
         return getKilledStack();
     }
@@ -150,7 +150,7 @@ public abstract class AbstractEntityFromItem extends LivingEntity {
 
     // ------------ EntityLivingBase 要求实现的几个抽象方法，因为全用不上，故返回默认值 ----------- //
 
-    @Override
+
     public Iterable<ItemStack> getArmorSlots() {
         return Collections.emptyList();
     }

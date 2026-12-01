@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.tileentity;
 
+import com.github.tartaricacid.touhoulittlemaid.util.RenderHelper;
+
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.block.BlockGomoku;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.SimpleBedrockModel;
@@ -8,30 +10,35 @@ import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityBookshelf;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.resources.Identifier;
 
 public class TileEntityBookshelfRenderer extends TileEntityJoyRenderer<TileEntityBookshelf> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/bookshelf.png");
-    private final SimpleBedrockModel<Entity> model;
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/bookshelf.png");
+    private SimpleBedrockModel<EntityRenderState> model;
 
     public TileEntityBookshelfRenderer(BlockEntityRendererProvider.Context context) {
-        model = BedrockModelLoader.getModel(BedrockModelLoader.BOOKSHELF);
     }
 
     @Override
-    public void render(TileEntityBookshelf bookshelf, float partialTick, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn) {
+    public void submit(MaidBlockEntityRenderState state, PoseStack poseStack, SubmitNodeCollector bufferIn, CameraRenderState camera) {
+        this.model = BedrockModelLoader.getModel(BedrockModelLoader.BOOKSHELF);
+        if (this.model == null) {
+            return;
+        }
+        TileEntityBookshelf bookshelf = (TileEntityBookshelf) state.blockEntity;
         Direction facing = bookshelf.getBlockState().getValue(BlockGomoku.FACING);
         poseStack.pushPose();
         poseStack.translate(0.5, 1.5, 0.5);
-        poseStack.mulPose(Axis.ZN.rotationDegrees(180));
-        poseStack.mulPose(Axis.YN.rotationDegrees(180 - facing.get2DDataValue() * 90));
-        VertexConsumer buffer = bufferIn.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-        model.renderToBuffer(poseStack, buffer, combinedLightIn, combinedOverlayIn);
+        poseStack.rotate(Axis.ZN.rotationDegrees(180));
+        poseStack.rotate(Axis.YN.rotationDegrees(180 - facing.get2DDataValue() * 90));
+        RenderHelper.renderModelToBuffer(model, poseStack, bufferIn, RenderTypes.entityCutout(TEXTURE), state.lightCoords, OverlayTexture.NO_OVERLAY, -1);
         poseStack.popPose();
     }
 }

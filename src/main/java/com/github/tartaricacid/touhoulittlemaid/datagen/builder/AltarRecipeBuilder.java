@@ -1,18 +1,21 @@
 package com.github.tartaricacid.touhoulittlemaid.datagen.builder;
 
+import net.minecraft.core.registries.Registries;
+
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
-import net.minecraft.advancements.Criterion;
+import net.minecraft.advancements.triggers.Criterion;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.recipes.RecipeBuilder;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
@@ -24,9 +27,9 @@ public class AltarRecipeBuilder implements RecipeBuilder {
     private final RecipeCategory category;
     private final Item result;
     private final NonNullList<Ingredient> ingredients;
-    private final ItemStack resultStack;
+    private final ItemStackTemplate resultStack;
     private float power;
-    private ResourceLocation entityType;
+    private Identifier entityType;
     private String langKey;
 
     public AltarRecipeBuilder(RecipeCategory recipeCategory, ItemLike resultStack, int count) {
@@ -37,7 +40,7 @@ public class AltarRecipeBuilder implements RecipeBuilder {
         this.category = recipeCategory;
         this.power = 0;
         this.result = result.getItem();
-        this.resultStack = result;
+        this.resultStack = ItemStackTemplate.fromStack(result);
         this.entityType = BuiltInRegistries.ENTITY_TYPE.getKey(EntityType.ITEM);
         this.ingredients = NonNullList.create();
         this.langKey = "jei.touhou_little_maid.altar_craft.item_craft.result";
@@ -90,7 +93,7 @@ public class AltarRecipeBuilder implements RecipeBuilder {
         return this;
     }
 
-    public AltarRecipeBuilder entity(ResourceLocation entityType) {
+    public AltarRecipeBuilder entity(Identifier entityType) {
         this.entityType = entityType;
         return this;
     }
@@ -118,18 +121,18 @@ public class AltarRecipeBuilder implements RecipeBuilder {
     @Override
     public void save(RecipeOutput output) {
         String path = RecipeBuilder.getDefaultRecipeId(this.getResult()).getPath();
-        ResourceLocation filePath = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, NAME + "/" + path);
+        Identifier filePath = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, NAME + "/" + path);
         this.save(output, filePath);
     }
 
     @Override
     public void save(RecipeOutput output, String recipeId) {
-        ResourceLocation filePath = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, NAME + "/" + recipeId);
+        Identifier filePath = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, NAME + "/" + recipeId);
         this.save(output, filePath);
     }
 
     @Override
-    public void save(RecipeOutput recipeOutput, ResourceLocation id) {
+    public void save(RecipeOutput recipeOutput, Identifier id) {
         CraftingBookCategory bookCategory = RecipeBuilder.determineBookCategory(this.category);
         AltarRecipe altarRecipe = new AltarRecipe(NAME, bookCategory, this.ingredients, this.power, this.resultStack, this.entityType, this.langKey);
         recipeOutput.accept(id, altarRecipe, null);

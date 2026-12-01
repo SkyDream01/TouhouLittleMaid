@@ -6,19 +6,20 @@ import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Point;
 import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Statue;
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import java.util.Set;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.List;
 
 public class TileEntityGomoku extends TileEntityJoy implements IBoardGameEntityBlock {
-    public static final BlockEntityType<TileEntityGomoku> TYPE = BlockEntityType.Builder.of(TileEntityGomoku::new, InitBlocks.GOMOKU.get()).build(null);
+    public static final BlockEntityType<TileEntityGomoku> TYPE = new BlockEntityType<>(TileEntityGomoku::new, Set.of(InitBlocks.GOMOKU.get()));
     private static final String CHESS_DATA = "ChessData";
     private static final String STATUE = "Statue";
     private static final String PLAYER_TURN = "PlayerTurn";
@@ -36,7 +37,7 @@ public class TileEntityGomoku extends TileEntityJoy implements IBoardGameEntityB
     }
 
     @Override
-    protected void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
+    protected void saveAdditional(ValueOutput output) {
         ListTag listTag = new ListTag();
         for (byte[] chessRow : chessData) {
             listTag.add(new ByteArrayTag(chessRow));
@@ -46,21 +47,21 @@ public class TileEntityGomoku extends TileEntityJoy implements IBoardGameEntityB
         getPersistentData().putBoolean(PLAYER_TURN, this.playerTurn);
         getPersistentData().putInt(CHESS_COUNTER, this.chessCounter);
         getPersistentData().put(LATEST_CHESS_POINT, Point.toTag(this.latestChessPoint));
-        super.saveAdditional(pTag, pRegistries);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        ListTag listTag = getPersistentData().getList(CHESS_DATA, Tag.TAG_BYTE_ARRAY);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        ListTag listTag = getPersistentData().getListOrEmpty(CHESS_DATA);
         for (int i = 0; i < listTag.size(); i++) {
             ByteArrayTag byteArray = (ByteArrayTag) listTag.get(i);
             this.chessData[i] = byteArray.getAsByteArray();
         }
-        this.statue = getPersistentData().getInt(STATUE);
-        this.playerTurn = getPersistentData().getBoolean(PLAYER_TURN);
-        this.chessCounter = getPersistentData().getInt(CHESS_COUNTER);
-        this.latestChessPoint = Point.fromTag(getPersistentData().getCompound(LATEST_CHESS_POINT));
+        this.statue = getPersistentData().getIntOr(STATUE, 0);
+        this.playerTurn = getPersistentData().getBooleanOr(PLAYER_TURN, false);
+        this.chessCounter = getPersistentData().getIntOr(CHESS_COUNTER, 0);
+        this.latestChessPoint = Point.fromTag(getPersistentData().getCompoundOrEmpty(LATEST_CHESS_POINT));
     }
 
     public void reset() {

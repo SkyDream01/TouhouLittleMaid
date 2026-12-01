@@ -4,7 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.loot.LootTableTypeCondition;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
@@ -15,8 +15,8 @@ import javax.annotation.Nullable;
 import java.util.concurrent.CompletableFuture;
 
 public class GlobalLootModifier extends GlobalLootModifierProvider {
-    private static final ResourceLocation CHEST = ResourceLocation.withDefaultNamespace("chest");
-    private static final ResourceLocation FISHING = ResourceLocation.withDefaultNamespace("fishing");
+    private static final Identifier CHEST = Identifier.withDefaultNamespace("chest");
+    private static final Identifier FISHING = Identifier.withDefaultNamespace("fishing");
 
     public GlobalLootModifier(PackOutput output, CompletableFuture<HolderLookup.Provider> registries, String modId) {
         super(output, registries, modId);
@@ -52,7 +52,7 @@ public class GlobalLootModifier extends GlobalLootModifierProvider {
 
     private void addChestLootModifier(String name, @Nullable ResourceKey<LootTable> lootTableId, ResourceKey<LootTable> lootTableAdd) {
         LootTableTypeCondition condition = new LootTableTypeCondition(CHEST, lootTableId, lootTableAdd);
-        this.add(name, new AddTableLootModifier(new LootItemCondition[]{condition}, lootTableAdd));
+        this.add(name, new AddTableLootModifier(new LootItemCondition[]{condition}, 0, lootTableAdd));
     }
 
     private void addAllChestLootModifier(String name, ResourceKey<LootTable> lootTableAdd) {
@@ -61,6 +61,6 @@ public class GlobalLootModifier extends GlobalLootModifierProvider {
 
     private void addFishLootModifier(String name, @Nullable ResourceKey<LootTable> lootTableId, ResourceKey<LootTable> lootTableAdd) {
         LootTableTypeCondition condition = new LootTableTypeCondition(FISHING, lootTableId, lootTableAdd);
-        this.add(name, new AddTableLootModifier(new LootItemCondition[]{condition}, lootTableAdd));
+        this.add(name, new AddTableLootModifier(new LootItemCondition[]{condition}, 0, lootTableAdd));
     }
 }

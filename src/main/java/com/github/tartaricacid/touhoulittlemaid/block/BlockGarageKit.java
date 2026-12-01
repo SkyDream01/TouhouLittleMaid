@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
+import net.minecraft.core.registries.Registries;
+
 import com.github.tartaricacid.touhoulittlemaid.client.resource.CustomPackLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
@@ -16,10 +18,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
@@ -39,7 +41,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 import org.jetbrains.annotations.NotNull;
@@ -52,32 +53,30 @@ import static com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.MO
 
 public class BlockGarageKit extends Block implements EntityBlock {
     public static final VoxelShape BLOCK_AABB = Block.box(4, 0, 4, 12, 16, 12);
-    public static final IClientBlockExtensions CLIENT_BLOCK_EXTENSIONS = FMLEnvironment.dist == Dist.CLIENT ? new IClientBlockExtensions() {
+    public static final IClientBlockExtensions CLIENT_BLOCK_EXTENSIONS = FMLEnvironment.getDist() == Dist.CLIENT ? new IClientBlockExtensions() {
         @Override
-        public boolean addHitEffects(BlockState state, Level world, HitResult target, ParticleEngine manager) {
-            if (target instanceof BlockHitResult blockTarget && world instanceof ClientLevel clientWorld) {
-                BlockPos pos = blockTarget.getBlockPos();
-                this.crack(clientWorld, pos, Blocks.CLAY.defaultBlockState(), blockTarget.getDirection());
+        public boolean addHitEffects(BlockState state, Level world, BlockPos pos, net.minecraft.core.Direction face, ParticleEngine manager) {
+            if (world instanceof ClientLevel clientWorld) {
+                this.crack(clientWorld, pos, Blocks.CLAY.defaultBlockState(), face);
             }
             return true;
         }
 
         @Override
         public boolean addDestroyEffects(BlockState state, Level world, BlockPos pos, ParticleEngine manager) {
-            Minecraft.getInstance().particleEngine.destroy(pos, Blocks.CLAY.defaultBlockState());
+
             return true;
         }
 
-        @OnlyIn(Dist.CLIENT)
         private void crack(ClientLevel world, BlockPos pos, BlockState state, Direction side) {
             if (state.getRenderShape() != RenderShape.INVISIBLE) {
                 int posX = pos.getX();
                 int posY = pos.getY();
                 int posZ = pos.getZ();
                 AABB aabb = state.getShape(world, pos).bounds();
-                double x = posX + world.random.nextDouble() * (aabb.maxX - aabb.minX - 0.2) + 0.1 + aabb.minX;
-                double y = posY + world.random.nextDouble() * (aabb.maxY - aabb.minY - 0.2) + 0.1 + aabb.minY;
-                double z = posZ + world.random.nextDouble() * (aabb.maxZ - aabb.minZ - 0.2) + 0.1 + aabb.minZ;
+                double x = posX + world.getRandom().nextDouble() * (aabb.maxX - aabb.minX - 0.2) + 0.1 + aabb.minX;
+                double y = posY + world.getRandom().nextDouble() * (aabb.maxY - aabb.minY - 0.2) + 0.1 + aabb.minY;
+                double z = posZ + world.getRandom().nextDouble() * (aabb.maxZ - aabb.minZ - 0.2) + 0.1 + aabb.minZ;
                 if (side == Direction.DOWN) {
                     y = posY + aabb.minY - 0.1;
                 }
@@ -102,11 +101,10 @@ public class BlockGarageKit extends Block implements EntityBlock {
         }
     } : null;
 
-    public BlockGarageKit() {
-        super(BlockBehaviour.Properties.of().sound(SoundType.MUD).strength(1, 2).noOcclusion());
+    public BlockGarageKit(BlockBehaviour.Properties properties) {
+        super(properties);
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static void fillItemCategory(CreativeModeTab.Output items) {
         for (String modelId : CustomPackLoader.MAID_MODELS.getModelIdSet()) {
             ItemStack stack = new ItemStack(InitBlocks.GARAGE_KIT.get());
@@ -119,7 +117,7 @@ public class BlockGarageKit extends Block implements EntityBlock {
             }
             data.putString(InitDataComponent.ENTITY_ID_TAG_NAME, Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getKey(InitEntities.MAID.get())).toString());
             data.putString(MODEL_ID_TAG_NAME, modelId);
-            // 创造模式物品栏数据需要强制指定 YSM 渲染为空
+            // 闂備礁鎲＄敮妤呮儎椤栫偛鐒垫い鎺戝€告牎闁煎灈鏅濋埀顒侇問閸犳牜鎹㈤幒鎾存珷闁秆勵殔娴肩姴霉閿濆懏璐￠柛鈺侇樀閺屸剝鎷呴崫鍕垫毉閻庤鎸风欢姘涙笟鈧崺鈧い鎺戝€归崯鍝劽归敐鍥剁劸缂佽绶氶弻娑㈠箳閺囩偟鍘柣搴＄仛濮樸劑鍩€?YSM 婵犵數鍋為幐绋款嚕閸洘鍋傞悗锝庡亞閳绘棃鏌ц箛鎾冲辅闁?
             data.putBoolean(EntityMaid.IS_YSM_MODEL_TAG, false);
             stack.set(InitDataComponent.MAID_INFO, CustomData.of(data));
             items.accept(stack);
@@ -131,13 +129,10 @@ public class BlockGarageKit extends Block implements EntityBlock {
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new TileEntityGarageKit(pos, state);
     }
-
-    @Override
     public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && !isMoving) {
             popResource(worldIn, pos, getGarageKitFromWorld(worldIn, pos));
         }
-        super.onRemove(state, worldIn, pos, newState, isMoving);
     }
 
     @Override
@@ -152,39 +147,40 @@ public class BlockGarageKit extends Block implements EntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(@NotNull BlockState state, @NotNull HitResult target, @NotNull LevelReader world, @NotNull BlockPos pos, @NotNull Player player) {
+    public ItemStack getCloneItemStack(@NotNull LevelReader world, @NotNull BlockPos pos, @NotNull BlockState state, boolean includeData, @NotNull Player player) {
         return getGarageKitFromWorld(world, pos);
     }
 
     @Override
-    public ItemInteractionResult useItemOn(ItemStack itemStack, BlockState state, Level worldIn, BlockPos pos, Player playerIn, InteractionHand hand, BlockHitResult hit) {
+    public InteractionResult useItemOn(ItemStack itemStack, BlockState state, Level worldIn, BlockPos pos, Player playerIn, InteractionHand hand, BlockHitResult hit) {
         ItemStack stack = playerIn.getItemInHand(hand);
         if (!(worldIn instanceof ServerLevel) || !(stack.getItem() instanceof SpawnEggItem)) {
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
         BlockEntity tile = worldIn.getBlockEntity(pos);
         if (!(tile instanceof TileEntityGarageKit garageKit)) {
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
         EntityType<?> type = ((SpawnEggItem) stack.getItem()).getType(stack);
-        ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        Identifier key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
         if (key == null) {
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
 
         String id = key.toString();
         CompoundTag data = new CompoundTag();
         data.putString("id", id);
 
-        Entity entity = type.create(worldIn);
-        if (entity instanceof Mob mobEntity) {
-            mobEntity.finalizeSpawn((ServerLevel) worldIn, worldIn.getCurrentDifficultyAt(pos), MobSpawnType.SPAWN_EGG, null);
-            CustomData.of(data).loadInto(mobEntity);
-            mobEntity.addAdditionalSaveData(data);
+        Entity entity = type.create(worldIn, EntitySpawnReason.SPAWN_ITEM_USE);
+        if (entity != null) {
+            net.minecraft.world.level.storage.TagValueOutput output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ((ServerLevel) worldIn).registryAccess());
+            entity.save(output);
+            data = output.buildResult();
+            data.putString("id", id);
         }
 
         garageKit.setData(garageKit.getFacing(), data);
-        return ItemInteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     private ItemStack getGarageKitFromWorld(BlockGetter world, BlockPos pos) {
@@ -203,10 +199,10 @@ public class BlockGarageKit extends Block implements EntityBlock {
 
     @Nullable
     public EntityType<?> getType(@Nullable CompoundTag nbt) {
-        if (nbt != null && nbt.contains("EntityTag", Tag.TAG_COMPOUND)) {
-            CompoundTag compound = nbt.getCompound("EntityTag");
-            if (compound.contains("id", Tag.TAG_STRING)) {
-                return EntityType.byString(compound.getString("id")).orElse(null);
+        if (nbt != null && nbt.contains("EntityTag")) {
+            CompoundTag compound = nbt.getCompoundOrEmpty("EntityTag");
+            if (compound.contains("id")) {
+                return BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(compound.getStringOr("id", ""))).orElse(null);
             }
         }
         return null;
@@ -214,7 +210,7 @@ public class BlockGarageKit extends Block implements EntityBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        return RenderShape.MODEL;
     }
 
     @Override

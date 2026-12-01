@@ -1,30 +1,29 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.chatbubble;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Divisor;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.ApiStatus;
 import org.joml.Matrix4f;
 
 public class EntityGraphics {
-    private final MultiBufferSource bufferSource;
+    private final SubmitNodeCollector bufferSource;
     private final PoseStack pose;
     private final EntityMaid maid;
     private final int packedLight;
     private final float partialTicks;
 
-    public EntityGraphics(MultiBufferSource bufferSource, PoseStack pose, EntityMaid maid, int packedLight, float partialTicks) {
+    public EntityGraphics(SubmitNodeCollector bufferSource, PoseStack pose, EntityMaid maid, int packedLight, float partialTicks) {
         this.bufferSource = bufferSource;
         this.pose = pose;
         this.maid = maid;
@@ -37,7 +36,7 @@ public class EntityGraphics {
     }
 
     public void fill(int minX, int minY, int maxX, int maxY, int z, int color) {
-        this.fill(RenderType.textBackground(), minX, minY, maxX, maxY, z, color);
+        this.fill(RenderTypes.debugQuads(), minX, minY, maxX, maxY, z, color);
     }
 
     public void fill(RenderType renderType, int minX, int minY, int maxX, int maxY, int color) {
@@ -45,22 +44,11 @@ public class EntityGraphics {
     }
 
     public void fill(RenderType renderType, int minX, int minY, int maxX, int maxY, int z, int color) {
-        Matrix4f matrix4f = this.pose.last().pose();
-        if (minX < maxX) {
-            int i = minX;
-            minX = maxX;
-            maxX = i;
-        }
-        if (minY < maxY) {
-            int j = minY;
-            minY = maxY;
-            maxY = j;
-        }
-        VertexConsumer vertexconsumer = this.bufferSource.getBuffer(renderType);
-        vertexconsumer.addVertex(matrix4f, minX, minY, z).setColor(color).setLight(this.packedLight);
-        vertexconsumer.addVertex(matrix4f, minX, maxY, z).setColor(color).setLight(this.packedLight);
-        vertexconsumer.addVertex(matrix4f, maxX, maxY, z).setColor(color).setLight(this.packedLight);
-        vertexconsumer.addVertex(matrix4f, maxX, minY, z).setColor(color).setLight(this.packedLight);
+        pose.pushPose();
+        pose.translate(0, 0, z);
+        bufferSource.submitTextBackground(pose, Math.min(minX, maxX), Math.min(minY, maxY),
+                Math.max(minX, maxX), Math.max(minY, maxY), color, Font.DisplayMode.NORMAL, packedLight);
+        pose.popPose();
     }
 
     public int drawString(Font font, FormattedCharSequence text, int x, int y, int color) {
@@ -68,7 +56,8 @@ public class EntityGraphics {
     }
 
     public int drawString(Font font, FormattedCharSequence text, float x, float y, int color, boolean dropShadow) {
-        return font.drawInBatch(text, x, y, color, dropShadow, this.pose.last().pose(), this.bufferSource, Font.DisplayMode.NORMAL, 0, 15728880);
+        this.bufferSource.submitText(this.pose, x, y, text, dropShadow, Font.DisplayMode.NORMAL, this.packedLight, color, 0, 0);
+        return 0;
     }
 
     public int drawString(Font font, Component text, int x, int y, int color, boolean dropShadow) {
@@ -83,15 +72,15 @@ public class EntityGraphics {
         }
     }
 
-    public void blitNineSliced(ResourceLocation atlasLocation, int x, int y, int width, int height, int sliceSize, int uOffset, int vOffset, int textureWidth, int textureHeight) {
+    public void blitNineSliced(Identifier atlasLocation, int x, int y, int width, int height, int sliceSize, int uOffset, int vOffset, int textureWidth, int textureHeight) {
         this.blitNineSliced(atlasLocation, x, y, width, height, sliceSize, sliceSize, sliceSize, sliceSize, uOffset, vOffset, textureWidth, textureHeight);
     }
 
-    public void blitNineSliced(ResourceLocation atlasLocation, int x, int y, int width, int height, int sliceWidth, int sliceHeight, int uWidth, int vHeight, int textureX, int textureY) {
+    public void blitNineSliced(Identifier atlasLocation, int x, int y, int width, int height, int sliceWidth, int sliceHeight, int uWidth, int vHeight, int textureX, int textureY) {
         this.blitNineSliced(atlasLocation, x, y, width, height, sliceWidth, sliceHeight, sliceWidth, sliceHeight, uWidth, vHeight, textureX, textureY);
     }
 
-    public void blitNineSliced(ResourceLocation atlasLocation, int x, int y, int width, int height, int leftSliceWidth, int topSliceHeight, int rightSliceWidth, int bottomSliceHeight, int uWidth, int vHeight, int textureX, int textureY) {
+    public void blitNineSliced(Identifier atlasLocation, int x, int y, int width, int height, int leftSliceWidth, int topSliceHeight, int rightSliceWidth, int bottomSliceHeight, int uWidth, int vHeight, int textureX, int textureY) {
         leftSliceWidth = Math.min(leftSliceWidth, width / 2);
         rightSliceWidth = Math.min(rightSliceWidth, width / 2);
         topSliceHeight = Math.min(topSliceHeight, height / 2);
@@ -119,11 +108,11 @@ public class EntityGraphics {
         }
     }
 
-    public void blitRepeating(ResourceLocation atlas, int startX, int startY, int areaWidth, int areaHeight, int uOffset, int vOffset, int sourceWidth, int sourceHeight) {
+    public void blitRepeating(Identifier atlas, int startX, int startY, int areaWidth, int areaHeight, int uOffset, int vOffset, int sourceWidth, int sourceHeight) {
         blitRepeating(atlas, startX, startY, areaWidth, areaHeight, uOffset, vOffset, sourceWidth, sourceHeight, 256, 256);
     }
 
-    public void blitRepeating(ResourceLocation atlas, int startX, int startY, int areaWidth, int areaHeight, int uOffset, int vOffset, int sourceWidth, int sourceHeight, int textureWidth, int textureHeight) {
+    public void blitRepeating(Identifier atlas, int startX, int startY, int areaWidth, int areaHeight, int uOffset, int vOffset, int sourceWidth, int sourceHeight, int textureWidth, int textureHeight) {
         int currentX = startX;
         int sliceWidth;
         for (IntIterator widthIterator = slices(areaWidth, sourceWidth); widthIterator.hasNext(); currentX += sliceWidth) {
@@ -144,36 +133,33 @@ public class EntityGraphics {
         return new Divisor(totalLength, count);
     }
 
-    public void blit(ResourceLocation atlasLocation, int x, int y, int uOffset, int vOffset, int uWidth, int vHeight) {
+    public void blit(Identifier atlasLocation, int x, int y, int uOffset, int vOffset, int uWidth, int vHeight) {
         this.blit(atlasLocation, x, y, 0, uOffset, vOffset, uWidth, vHeight, 256, 256);
     }
 
-    public void blit(ResourceLocation atlasLocation, int x, int y, int blitOffset, float uOffset, float vOffset, int uWidth, int vHeight, int textureWidth, int textureHeight) {
+    public void blit(Identifier atlasLocation, int x, int y, int blitOffset, float uOffset, float vOffset, int uWidth, int vHeight, int textureWidth, int textureHeight) {
         this.blit(atlasLocation, x, x + uWidth, y, y + vHeight, blitOffset, uWidth, vHeight, uOffset, vOffset, textureWidth, textureHeight);
     }
 
-    public void blit(ResourceLocation atlasLocation, int x, int y, float uOffset, float vOffset, int width, int height, int textureWidth, int textureHeight) {
+    public void blit(Identifier atlasLocation, int x, int y, float uOffset, float vOffset, int width, int height, int textureWidth, int textureHeight) {
         this.blit(atlasLocation, x, y, width, height, uOffset, vOffset, width, height, textureWidth, textureHeight);
     }
 
-    public void blit(ResourceLocation atlasLocation, int x, int y, int width, int height, float uOffset, float vOffset, int uWidth, int vHeight, int textureWidth, int textureHeight) {
+    public void blit(Identifier atlasLocation, int x, int y, int width, int height, float uOffset, float vOffset, int uWidth, int vHeight, int textureWidth, int textureHeight) {
         this.blit(atlasLocation, x, x + width, y, y + height, 0, uWidth, vHeight, uOffset, vOffset, textureWidth, textureHeight);
     }
 
-    void blit(ResourceLocation atlasLocation, int x1, int x2, int y1, int y2, int blitOffset, int uWidth, int vHeight, float uOffset, float vOffset, int textureWidth, int textureHeight) {
+    void blit(Identifier atlasLocation, int x1, int x2, int y1, int y2, int blitOffset, int uWidth, int vHeight, float uOffset, float vOffset, int textureWidth, int textureHeight) {
         this.innerBlit(atlasLocation, x1, x2, y1, y2, blitOffset, (uOffset + 0.0F) / textureWidth, (uOffset + uWidth) / textureWidth, (vOffset + 0.0F) / textureHeight, (vOffset + vHeight) / textureHeight);
     }
 
-    public void innerBlit(ResourceLocation atlas, int x1, int x2, int y1, int y2, int z, float minU, float maxU, float minV, float maxV) {
-        RenderSystem.setShaderTexture(0, atlas);
-        RenderSystem.setShader(GameRenderer::getPositionColorTexLightmapShader);
-        Matrix4f matrix4f = this.pose.last().pose();
-        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP);
-        bufferBuilder.addVertex(matrix4f, x1, y1, z).setColor(0xFFFFFFFF).setUv(minU, minV).setLight(this.packedLight);
-        bufferBuilder.addVertex(matrix4f, x1, y2, z).setColor(0xFFFFFFFF).setUv(minU, maxV).setLight(this.packedLight);
-        bufferBuilder.addVertex(matrix4f, x2, y2, z).setColor(0xFFFFFFFF).setUv(maxU, maxV).setLight(this.packedLight);
-        bufferBuilder.addVertex(matrix4f, x2, y1, z).setColor(0xFFFFFFFF).setUv(maxU, minV).setLight(this.packedLight);
-        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
+    public void innerBlit(Identifier atlas, int x1, int x2, int y1, int y2, int z, float minU, float maxU, float minV, float maxV) {
+        bufferSource.submitCustomGeometry(pose, RenderTypes.text(atlas), (transform, vertices) -> {
+            vertices.addVertex(transform, x1, y2, z).setColor(-1).setUv(minU, maxV).setLight(packedLight);
+            vertices.addVertex(transform, x2, y2, z).setColor(-1).setUv(maxU, maxV).setLight(packedLight);
+            vertices.addVertex(transform, x2, y1, z).setColor(-1).setUv(maxU, minV).setLight(packedLight);
+            vertices.addVertex(transform, x1, y1, z).setColor(-1).setUv(minU, minV).setLight(packedLight);
+        });
     }
 
     public EntityMaid getMaid() {
@@ -193,7 +179,7 @@ public class EntityGraphics {
     }
 
     @ApiStatus.AvailableSince("1.4.7")
-    public MultiBufferSource getBufferSource() {
+    public SubmitNodeCollector getBufferSource() {
         return bufferSource;
     }
 

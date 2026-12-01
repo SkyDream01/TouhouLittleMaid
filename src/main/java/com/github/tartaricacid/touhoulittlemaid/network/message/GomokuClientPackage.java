@@ -1,17 +1,14 @@
 package com.github.tartaricacid.touhoulittlemaid.network.message;
 
+import com.github.tartaricacid.touhoulittlemaid.network.ClientPacketHelper;
 import com.github.tartaricacid.touhoulittlemaid.api.game.gomoku.Point;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidGomokuAI;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -48,20 +45,8 @@ public record GomokuClientPackage(BlockPos pos, List<byte[]> chessData, Point po
 
     public static void handle(GomokuClientPackage message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> CompletableFuture.runAsync(() -> onHandle(message), Util.backgroundExecutor()));
+            context.enqueueWork(() -> CompletableFuture.runAsync(() -> ClientPacketHelper.handleClient("com.github.tartaricacid.touhoulittlemaid.client.network.ClientPacketHandlers", "handleGomokuClient", message), Util.backgroundExecutor()));
         }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void onHandle(GomokuClientPackage message) {
-        Point aiPoint = MaidGomokuAI.getService(message.count).getPoint(message.chessData.toArray(new byte[15][]), message.point);
-        int time = (int) (Math.random() * 1250) + 250;
-        try {
-            Thread.sleep(time);
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        }
-        Minecraft.getInstance().submitAsync(() -> PacketDistributor.sendToServer(new GomokuServerPackage(message.pos, aiPoint)));
     }
 
     @Override

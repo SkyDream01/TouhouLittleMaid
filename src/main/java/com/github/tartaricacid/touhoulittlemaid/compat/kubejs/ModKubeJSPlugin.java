@@ -39,8 +39,8 @@ public class ModKubeJSPlugin implements KubeJSPlugin {
 
     @Override
     public void afterScriptsLoaded(ScriptManager manager) {
-        // 1.21 KJS 终于给 afterScriptsLoaded 了，哭死
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        // 1.21 KJS 缁堜簬缁?afterScriptsLoaded 浜嗭紝鍝
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
             MaidTipsOverlay.init();
         }
         BaubleManager.init();

@@ -9,7 +9,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectSortedMap;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.ItemStackHandler;
 import org.jetbrains.annotations.ApiStatus;
 
 import javax.annotation.Nonnull;

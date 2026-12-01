@@ -36,7 +36,7 @@ public class FarmersDelightEdible implements IMaidEdibleBlock {
     public boolean consume(EntityMaid maid, BlockPos pos, BlockState state) {
         Block block = state.getBlock();
         Level level = maid.level;
-        ItemStack stack = block.getCloneItemStack(level, pos, state);
+        ItemStack stack = block.getCloneItemStack(level, pos, state, false);
 
         if (block instanceof PieBlock pieBlock) {
             // 糕点
@@ -62,7 +62,7 @@ public class FarmersDelightEdible implements IMaidEdibleBlock {
         }
 
         maid.spawnItemParticles(stack, 8);
-        maid.playSound(SoundEvents.GENERIC_EAT);
+        maid.playSound(SoundEvents.GENERIC_EAT.value());
         return true;
     }
 

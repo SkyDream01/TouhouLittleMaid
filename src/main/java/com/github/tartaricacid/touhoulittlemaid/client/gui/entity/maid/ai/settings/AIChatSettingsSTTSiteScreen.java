@@ -6,7 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai.editor
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.ai.STTSiteButton;
 import com.github.tartaricacid.touhoulittlemaid.util.Rectangle;
 import com.google.common.collect.Lists;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 import java.util.List;
@@ -53,8 +53,8 @@ public class AIChatSettingsSTTSiteScreen extends AIChatSettingsHubScreen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         this.renderListScrollbar(graphics, this.state.sttSites.size(), this.getVisibleListCount(ROW_HEIGHT));
     }
 
@@ -64,7 +64,7 @@ public class AIChatSettingsSTTSiteScreen extends AIChatSettingsHubScreen {
             return;
         }
         this.state.selectedSttSiteId = siteId;
-        this.minecraft.setScreen(new STTSiteEditorScreen(this, site));
+        this.minecraft.setScreenAndShow(new STTSiteEditorScreen(this, site));
     }
 
     public void toggleSTTSite(String siteId) {

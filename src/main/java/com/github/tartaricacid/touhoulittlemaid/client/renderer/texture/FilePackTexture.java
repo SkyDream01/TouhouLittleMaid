@@ -1,11 +1,12 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.texture;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import net.minecraft.resources.Identifier;
 
 import java.io.File;
 import java.io.IOException;
@@ -14,29 +15,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class FilePackTexture extends SizeTexture {
-    private final ResourceLocation texturePath;
+    private final Identifier texturePath;
     private final Path rootPath;
     private int width = 16;
     private int height = 16;
 
-    public FilePackTexture(Path rootPath, ResourceLocation texturePath) {
+    public FilePackTexture(Path rootPath, Identifier texturePath) {
         this.rootPath = rootPath;
         this.texturePath = texturePath;
+        this.doLoad();
     }
 
     @Override
     public boolean isExist() {
         File textureFile = rootPath.resolve("assets").resolve(texturePath.getNamespace()).resolve(texturePath.getPath()).toFile();
         return textureFile.isFile();
-    }
-
-    @Override
-    public void load(ResourceManager manager) {
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(this::doLoad);
-        } else {
-            this.doLoad();
-        }
     }
 
     private void doLoad() {
@@ -46,8 +39,13 @@ public class FilePackTexture extends SizeTexture {
                 NativeImage imageIn = NativeImage.read(stream);
                 width = imageIn.getWidth();
                 height = imageIn.getHeight();
-                TextureUtil.prepareImage(this.getId(), 0, width, height);
-                imageIn.upload(0, 0, 0, 0, 0, width, height, false, false, false, true);
+                GpuDevice device = RenderSystem.getDevice();
+                this.close();
+                this.texture = device.createTexture(texturePath::toString, 5, GpuFormat.RGBA8_UNORM, width, height, 1, 1);
+                this.sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
+                this.textureView = device.createTextureView(this.texture);
+                device.createCommandEncoder().writeToTexture(this.texture, imageIn);
+                imageIn.close();
             } catch (IOException e) {
                 TouhouLittleMaid.LOGGER.error("Failed to load file texture {}", texturePath, e);
             }

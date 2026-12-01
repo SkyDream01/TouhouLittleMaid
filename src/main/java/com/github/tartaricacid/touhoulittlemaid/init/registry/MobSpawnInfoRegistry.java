@@ -2,9 +2,10 @@ package com.github.tartaricacid.touhoulittlemaid.init.registry;
 
 import com.github.tartaricacid.touhoulittlemaid.config.subconfig.MiscConfig;
 import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.util.random.Weighted;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,6 +19,7 @@ import static com.github.tartaricacid.touhoulittlemaid.config.subconfig.MiscConf
 @EventBusSubscriber
 public final class MobSpawnInfoRegistry {
     private static MobSpawnSettings.SpawnerData SPAWNER_DATA;
+    private static int lastSpawnProbability = -1;
 
     @SubscribeEvent
     public static void addMobSpawnInfo(LevelEvent.PotentialSpawns event) {
@@ -27,21 +29,22 @@ public final class MobSpawnInfoRegistry {
                 // 优先判断等于 0 的情况，减少性能消耗
                 return;
             }
-            ResourceLocation dimension = level.dimension().location();
+            Identifier dimension = level.dimension().identifier();
             if (event.getMobCategory() == MobCategory.MONSTER && dimensionIsOkay(dimension)) {
-                List<MobSpawnSettings.SpawnerData> spawnerData = event.getSpawnerDataList();
-                boolean canZombieSpawn = spawnerData.stream().anyMatch(data -> data.type.equals(EntityType.ZOMBIE));
-                if (SPAWNER_DATA == null || SPAWNER_DATA.getWeight().asInt() != spawnProbability) {
-                    SPAWNER_DATA = new MobSpawnSettings.SpawnerData(InitEntities.FAIRY.get(), spawnProbability, 2, 4);
+                List<Weighted<MobSpawnSettings.SpawnerData>> spawnerData = event.getSpawnerDataList();
+                boolean canZombieSpawn = spawnerData.stream().anyMatch(data -> data.value().type().equals(EntityTypes.ZOMBIE));
+                if (SPAWNER_DATA == null || lastSpawnProbability != spawnProbability) {
+                    SPAWNER_DATA = new MobSpawnSettings.SpawnerData(InitEntities.FAIRY.get(), net.minecraft.util.valueproviders.UniformInt.of(2, 4));
+                    lastSpawnProbability = spawnProbability;
                 }
                 if (canZombieSpawn) {
-                    event.addSpawnerData(SPAWNER_DATA);
+                    event.addSpawnerData(new Weighted<>(SPAWNER_DATA, spawnProbability));
                 }
             }
         }
     }
 
-    private static boolean dimensionIsOkay(ResourceLocation id) {
+    private static boolean dimensionIsOkay(Identifier id) {
         return !MAID_FAIRY_BLACKLIST_DIMENSION.get().contains(id.toString());
     }
 }

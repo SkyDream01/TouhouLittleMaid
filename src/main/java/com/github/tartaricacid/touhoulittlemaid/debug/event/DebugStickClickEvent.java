@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.VisibleForDebug;
 import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,14 +25,18 @@ public class DebugStickClickEvent {
         Player player = event.getPlayer();
         EntityMaid maid = event.getMaid();
         if (player.getMainHandItem().is(Items.DEBUG_STICK) && TouhouLittleMaid.DEBUG) {
+            if (event.getWorld().isClientSide()) {
+                event.setCanceled(true);
+                return;
+            }
             if (player.isShiftKeyDown()) {
-                maid.setOwnerUUID(UUID.randomUUID());
+                maid.setOwnerReference(EntityReference.of(UUID.randomUUID()));
                 maid.level.broadcastEntityEvent(maid, EntityEvent.TAMING_SUCCEEDED);
-                if (!event.getWorld().isClientSide) {
+                if (!event.getWorld().isClientSide()) {
                     player.sendSystemMessage(Component.translatable("debug.touhou_little_maid.debug_stick.random_owner_uuid"));
                 }
             } else {
-                if (!event.getWorld().isClientSide) {
+                if (!event.getWorld().isClientSide()) {
                     DebugMaidManager.triggerDebuggingMaid((ServerPlayer) player, maid);
                 }
             }

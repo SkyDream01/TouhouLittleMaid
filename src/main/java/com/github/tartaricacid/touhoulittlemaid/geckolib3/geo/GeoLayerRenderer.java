@@ -2,7 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.geckolib3.geo;
 
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.ILocationModel;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.entity.Entity;
 
 public abstract class GeoLayerRenderer<T extends Entity, R extends IGeoEntityRenderer<T>> {
@@ -26,7 +26,7 @@ public abstract class GeoLayerRenderer<T extends Entity, R extends IGeoEntityRen
 
     public abstract GeoLayerRenderer<T, R> copy(R entityRendererIn);
 
-    public abstract void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
+    public abstract void render(PoseStack poseStack, SubmitNodeCollector bufferSource, int packedLight,
                                 T entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks,
                                 float netHeadYaw, float headPitch);
 }

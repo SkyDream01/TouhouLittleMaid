@@ -5,15 +5,11 @@ import com.github.tartaricacid.touhoulittlemaid.client.animation.inner.InnerAnim
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.IModelInfo;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 import org.apache.commons.io.IOUtils;
-import org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory;
 
 import javax.annotation.Nullable;
 import javax.script.Bindings;
-import javax.script.ScriptEngine;
 import javax.script.ScriptException;
 import java.io.File;
 import java.io.FileInputStream;
@@ -26,16 +22,14 @@ import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-@OnlyIn(Dist.CLIENT)
 public class CustomJsAnimationManger {
-    public static final ScriptEngine NASHORN = new NashornScriptEngineFactory().getScriptEngine();
-    private static final Map<ResourceLocation, Object> CUSTOM_ANIMATION_MAP = Maps.newHashMap();
+    private static final Map<Identifier, Object> CUSTOM_ANIMATION_MAP = Maps.newHashMap();
 
     @Nullable
     public static List<Object> getCustomAnimation(Path rootPath, IModelInfo item) {
         List<Object> animations = Lists.newArrayList();
         if (item.getAnimation() != null && !item.getAnimation().isEmpty()) {
-            for (ResourceLocation res : item.getAnimation()) {
+            for (Identifier res : item.getAnimation()) {
                 Object animation = CustomJsAnimationManger.getCustomAnimation(rootPath, res);
                 if (animation != null) {
                     animations.add(animation);
@@ -50,7 +44,7 @@ public class CustomJsAnimationManger {
     public static List<Object> getCustomAnimation(ZipFile zipFile, IModelInfo item) {
         List<Object> animations = Lists.newArrayList();
         if (item.getAnimation() != null && !item.getAnimation().isEmpty()) {
-            for (ResourceLocation res : item.getAnimation()) {
+            for (Identifier res : item.getAnimation()) {
                 Object animation = CustomJsAnimationManger.getCustomAnimation(zipFile, res);
                 if (animation != null) {
                     animations.add(animation);
@@ -62,53 +56,53 @@ public class CustomJsAnimationManger {
     }
 
     @Nullable
-    private static Object getCustomAnimation(Path rootPath, @Nullable ResourceLocation resourceLocation) {
-        if (resourceLocation == null) {
+    private static Object getCustomAnimation(Path rootPath, @Nullable Identifier Identifier) {
+        if (Identifier == null) {
             return null;
         }
-        if (CUSTOM_ANIMATION_MAP.containsKey(resourceLocation)) {
-            return CUSTOM_ANIMATION_MAP.get(resourceLocation);
+        if (CUSTOM_ANIMATION_MAP.containsKey(Identifier)) {
+            return CUSTOM_ANIMATION_MAP.get(Identifier);
         }
-        if (InnerAnimation.containsKey(resourceLocation)) {
-            return InnerAnimation.get(resourceLocation);
+        if (InnerAnimation.containsKey(Identifier)) {
+            return InnerAnimation.get(Identifier);
         }
-        File file = rootPath.resolve("assets").resolve(resourceLocation.getNamespace()).resolve(resourceLocation.getPath()).toFile();
+        File file = rootPath.resolve("assets").resolve(Identifier.getNamespace()).resolve(Identifier.getPath()).toFile();
         if (!file.isFile()) {
             return null;
         }
         try (InputStream stream = new FileInputStream(file)) {
-            Bindings bindings = NASHORN.createBindings();
-            Object scriptObject = NASHORN.eval(IOUtils.toString(stream, StandardCharsets.UTF_8), bindings);
-            CUSTOM_ANIMATION_MAP.put(resourceLocation, scriptObject);
+            Bindings bindings = ScriptEngineHelper.getEngine().createBindings();
+            Object scriptObject = ScriptEngineHelper.runScript(IOUtils.toString(stream, StandardCharsets.UTF_8), bindings);
+            CUSTOM_ANIMATION_MAP.put(Identifier, scriptObject);
             return scriptObject;
-        } catch (IOException | ScriptException e) {
-            TouhouLittleMaid.LOGGER.error("Failed to load custom animation {}", resourceLocation, e);
+        } catch (IOException | ScriptException | RuntimeException e) {
+            TouhouLittleMaid.LOGGER.error("Failed to load custom animation {}", Identifier, e);
         }
         return null;
     }
 
     @Nullable
-    private static Object getCustomAnimation(ZipFile zipFile, @Nullable ResourceLocation resourceLocation) {
-        if (resourceLocation == null) {
+    private static Object getCustomAnimation(ZipFile zipFile, @Nullable Identifier Identifier) {
+        if (Identifier == null) {
             return null;
         }
-        if (CUSTOM_ANIMATION_MAP.containsKey(resourceLocation)) {
-            return CUSTOM_ANIMATION_MAP.get(resourceLocation);
+        if (CUSTOM_ANIMATION_MAP.containsKey(Identifier)) {
+            return CUSTOM_ANIMATION_MAP.get(Identifier);
         }
-        if (InnerAnimation.containsKey(resourceLocation)) {
-            return InnerAnimation.get(resourceLocation);
+        if (InnerAnimation.containsKey(Identifier)) {
+            return InnerAnimation.get(Identifier);
         }
-        ZipEntry entry = zipFile.getEntry(String.format("assets/%s/%s", resourceLocation.getNamespace(), resourceLocation.getPath()));
+        ZipEntry entry = zipFile.getEntry(String.format("assets/%s/%s", Identifier.getNamespace(), Identifier.getPath()));
         if (entry == null) {
             return null;
         }
         try (InputStream stream = zipFile.getInputStream(entry)) {
-            Bindings bindings = NASHORN.createBindings();
-            Object scriptObject = NASHORN.eval(IOUtils.toString(stream, StandardCharsets.UTF_8), bindings);
-            CUSTOM_ANIMATION_MAP.put(resourceLocation, scriptObject);
+            Bindings bindings = ScriptEngineHelper.getEngine().createBindings();
+            Object scriptObject = ScriptEngineHelper.runScript(IOUtils.toString(stream, StandardCharsets.UTF_8), bindings);
+            CUSTOM_ANIMATION_MAP.put(Identifier, scriptObject);
             return scriptObject;
-        } catch (IOException | ScriptException e) {
-            TouhouLittleMaid.LOGGER.error("Failed to load custom animation {}", resourceLocation, e);
+        } catch (IOException | ScriptException | RuntimeException e) {
+            TouhouLittleMaid.LOGGER.error("Failed to load custom animation {}", Identifier, e);
         }
         return null;
     }

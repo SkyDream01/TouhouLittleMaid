@@ -21,14 +21,17 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import java.util.Set;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 
 import javax.annotation.Nullable;
 import java.util.List;
 
 public class TileEntityMaidBeacon extends BlockEntity {
-    public static final BlockEntityType<TileEntityMaidBeacon> TYPE = BlockEntityType.Builder.of(TileEntityMaidBeacon::new, InitBlocks.MAID_BEACON.get()).build(null);
+    public static final BlockEntityType<TileEntityMaidBeacon> TYPE = new BlockEntityType<>(TileEntityMaidBeacon::new, Set.of(InitBlocks.MAID_BEACON.get()));
     public static final String POTION_INDEX_TAG = "PotionIndex";
     public static final String STORAGE_POWER_TAG = "StoragePower";
     public static final String OVERFLOW_DELETE_TAG = "OverflowDelete";
@@ -41,7 +44,7 @@ public class TileEntityMaidBeacon extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, TileEntityMaidBeacon beacon) {
-        if (beacon.level != null && !level.isClientSide && level.getGameTime() % 80L == 0L) {
+        if (beacon.level != null && !level.isClientSide() && level.getGameTime() % 80L == 0L) {
             if (beacon.potionIndex != -1 && beacon.storagePower >= beacon.getEffectCost()) {
                 beacon.storagePower = beacon.storagePower - beacon.getEffectCost();
                 beacon.updateBeaconEffect(level, BeaconEffect.getEffectByIndex(beacon.potionIndex).getEffect());
@@ -76,25 +79,25 @@ public class TileEntityMaidBeacon extends BlockEntity {
     }
 
     @Override
-    public void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
+    public void saveAdditional(ValueOutput output) {
         getPersistentData().putInt(POTION_INDEX_TAG, potionIndex);
         getPersistentData().putFloat(STORAGE_POWER_TAG, storagePower);
         getPersistentData().putBoolean(OVERFLOW_DELETE_TAG, overflowDelete);
-        super.saveAdditional(pTag, pRegistries);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        potionIndex = getPersistentData().getInt(POTION_INDEX_TAG);
-        storagePower = getPersistentData().getFloat(STORAGE_POWER_TAG);
-        overflowDelete = getPersistentData().getBoolean(OVERFLOW_DELETE_TAG);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        potionIndex = getPersistentData().getIntOr(POTION_INDEX_TAG, 0);
+        storagePower = getPersistentData().getFloatOr(STORAGE_POWER_TAG, 0);
+        overflowDelete = getPersistentData().getBooleanOr(OVERFLOW_DELETE_TAG, false);
     }
 
     public void loadData(CompoundTag data) {
-        potionIndex = data.getInt(POTION_INDEX_TAG);
-        storagePower = data.getFloat(STORAGE_POWER_TAG);
-        overflowDelete = data.getBoolean(OVERFLOW_DELETE_TAG);
+        potionIndex = data.getIntOr(POTION_INDEX_TAG, 0);
+        storagePower = data.getFloatOr(STORAGE_POWER_TAG, 0);
+        overflowDelete = data.getBooleanOr(OVERFLOW_DELETE_TAG, false);
     }
 
     @Override
@@ -153,10 +156,10 @@ public class TileEntityMaidBeacon extends BlockEntity {
 
     public enum BeaconEffect {
         // Effects
-        SPEED(MobEffects.MOVEMENT_SPEED),
+        SPEED(MobEffects.SPEED),
         FIRE_RESISTANCE(MobEffects.FIRE_RESISTANCE),
-        STRENGTH(MobEffects.DAMAGE_BOOST),
-        RESISTANCE(MobEffects.DAMAGE_RESISTANCE),
+        STRENGTH(MobEffects.STRENGTH),
+        RESISTANCE(MobEffects.RESISTANCE),
         REGENERATION(MobEffects.REGENERATION);
 
         private final Holder<MobEffect> effect;

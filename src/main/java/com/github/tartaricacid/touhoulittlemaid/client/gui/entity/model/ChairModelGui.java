@@ -10,16 +10,17 @@ import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.network.message.ChairModelPackage;
 import com.github.tartaricacid.touhoulittlemaid.util.EntityCacheUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import java.util.List;
 import java.util.concurrent.ExecutionException;
+import net.minecraft.world.entity.EntitySpawnReason;
 
 public class ChairModelGui extends AbstractModelGui<EntityChair, ChairModelInfo> {
     private static int PAGE_INDEX = 0;
@@ -31,11 +32,11 @@ public class ChairModelGui extends AbstractModelGui<EntityChair, ChairModelInfo>
     }
 
     @Override
-    protected void drawLeftEntity(GuiGraphics graphics, int middleX, int middleY, float mouseX, float mouseY) {
+    protected void drawLeftEntity(GuiGraphicsExtractor graphics, int middleX, int middleY, float mouseX, float mouseY) {
         float renderItemScale = CustomPackLoader.CHAIR_MODELS.getModelRenderItemScale(entity.getModelId());
         int centerX = (middleX - 256 / 2) / 2;
         int centerY = middleY + 80;
-        InventoryScreen.renderEntityInInventoryFollowsMouse(
+        InventoryScreen.extractEntityInInventoryFollowsMouse(
                 graphics,
                 centerX - 68,
                 centerY - 100,
@@ -49,12 +50,12 @@ public class ChairModelGui extends AbstractModelGui<EntityChair, ChairModelInfo>
     }
 
     @Override
-    protected void drawRightEntity(GuiGraphics graphics, int posX, int posY, ChairModelInfo modelItem) {
-        ResourceLocation cacheIconId = modelItem.getCacheIconId();
+    protected void drawRightEntity(GuiGraphicsExtractor graphics, int posX, int posY, ChairModelInfo modelItem) {
+        Identifier cacheIconId = modelItem.getCacheIconId();
         var allTextures = Minecraft.getInstance().getTextureManager().byPath;
         if (MiscConfig.MODEL_ICON_CACHE.get() && allTextures.containsKey(cacheIconId)) {
             int textureSize = 24;
-            graphics.blit(cacheIconId, posX - textureSize / 2, posY - textureSize, textureSize, textureSize, 0, 0, textureSize, textureSize, textureSize, textureSize);
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, cacheIconId, posX - textureSize / 2, posY - textureSize, 0, 0, textureSize, textureSize, textureSize, textureSize, textureSize, textureSize);
         } else {
             drawEntity(graphics, posX, posY, modelItem);
         }
@@ -63,13 +64,13 @@ public class ChairModelGui extends AbstractModelGui<EntityChair, ChairModelInfo>
     @Override
     protected void openDetailsGui(EntityChair entity, ChairModelInfo modelInfo) {
         if (minecraft != null) {
-            minecraft.setScreen(new ChairModelDetailsGui(entity, modelInfo));
+            minecraft.setScreenAndShow(new ChairModelDetailsGui(entity, modelInfo));
         }
     }
 
     @Override
     protected void notifyModelChange(EntityChair entity, ChairModelInfo modelInfo) {
-        PacketDistributor.sendToServer(new ChairModelPackage(entity.getId(), modelInfo.getModelId(), modelInfo.getMountedYOffset(),
+        ClientPacketDistributor.sendToServer(new ChairModelPackage(entity.getId(), modelInfo.getModelId(), modelInfo.getMountedYOffset(),
                 modelInfo.isTameableCanRide(), modelInfo.isNoGravity()));
     }
 
@@ -107,7 +108,7 @@ public class ChairModelGui extends AbstractModelGui<EntityChair, ChairModelInfo>
         ROW_INDEX = rowIndex;
     }
 
-    private void drawEntity(GuiGraphics graphics, int posX, int posY, ChairModelInfo modelItem) {
+    private void drawEntity(GuiGraphicsExtractor graphics, int posX, int posY, ChairModelInfo modelItem) {
         Level world = getMinecraft().level;
         if (world == null) {
             return;
@@ -116,12 +117,15 @@ public class ChairModelGui extends AbstractModelGui<EntityChair, ChairModelInfo>
         EntityChair chair;
         try {
             chair = (EntityChair) EntityCacheUtil.ENTITY_CACHE.get(EntityChair.TYPE, () -> {
-                Entity e = EntityChair.TYPE.create(world);
+                Entity e = EntityChair.TYPE.create(world, EntitySpawnReason.NATURAL);
+                EntityChair result;
                 if (e == null) {
-                    return new EntityChair(world);
+                    result = new EntityChair(world);
                 } else {
-                    return e;
+                    result = (EntityChair) e;
                 }
+                result.setId(-1);
+                return result;
             });
         } catch (ExecutionException | ClassCastException e) {
             TouhouLittleMaid.LOGGER.error("Failed to render chair model preview", e);
@@ -129,7 +133,7 @@ public class ChairModelGui extends AbstractModelGui<EntityChair, ChairModelInfo>
         }
 
         chair.setModelId(modelItem.getModelId().toString());
-        InventoryScreen.renderEntityInInventoryFollowsMouse(
+        InventoryScreen.extractEntityInInventoryFollowsMouse(
                 graphics,
                 posX - 18,
                 posY - 30,
