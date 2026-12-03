@@ -6,6 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.compat.curios.menu.CuriosContain
 import com.github.tartaricacid.touhoulittlemaid.compat.extracontainer.MaidContainerCache;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.inventory.transfer.IItemHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -56,8 +57,9 @@ public class CuriosEvent {
             var values = handler.getCurios().values();
             for (ICurioStacksHandler stacksHandler : values) {
                 IDynamicStackHandler stacks = stacksHandler.getStacks();
-                for (int i = 0; i < stacks.getSlots(); i++) {
-                    ItemStack stack = stacks.extractItem(i, stacks.getSlotLimit(i), false);
+                IItemHandler inventory = IItemHandler.of(stacks);
+                for (int i = 0; i < inventory.getSlots(); i++) {
+                    ItemStack stack = inventory.extractItem(i, stacks.getAmountAsInt(i), false);
                     if (!stack.isEmpty()) {
                         tombstone.insertItem(stack);
                     }
