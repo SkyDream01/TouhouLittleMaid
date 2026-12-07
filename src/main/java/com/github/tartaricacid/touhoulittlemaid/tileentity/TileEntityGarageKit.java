@@ -1,6 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
+import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
+import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -8,6 +10,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -27,6 +31,19 @@ public class TileEntityGarageKit extends BlockEntity {
 
     public TileEntityGarageKit(BlockPos blockPos, BlockState blockState) {
         super(TYPE, blockPos, blockState);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null) {
+            Block.popResource(level, pos, this.toItemStack());
+        }
+    }
+
+    public ItemStack toItemStack() {
+        ItemStack stack = InitItems.GARAGE_KIT.get().getDefaultInstance();
+        stack.set(InitDataComponent.MAID_INFO, CustomData.of(extraData));
+        return stack;
     }
 
     @Override

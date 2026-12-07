@@ -3,6 +3,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity.item;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.UUIDUtil;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.ComponentSerializerHelper;
@@ -123,21 +124,11 @@ public class EntityTombstone extends Entity {
 
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
-        CompoundTag tag = input.read("tombstone_data", CompoundTag.CODEC).orElse(new CompoundTag());
-        if (tag.contains(OWNER_ID_TAG + "_most") && tag.contains(OWNER_ID_TAG + "_least")) {
-            long most = tag.getLongOr(OWNER_ID_TAG + "_most", 0L);
-            long least = tag.getLongOr(OWNER_ID_TAG + "_least", 0L);
-            this.ownerId = (most != 0 || least != 0) ? new UUID(most, least) : Util.NIL_UUID;
-        }
-        if (tag.contains(TOMBSTONE_ITEMS_TAG)) {
-            CompoundTag itemsTag = tag.getCompoundOrEmpty(TOMBSTONE_ITEMS_TAG);
-            var valueInput = net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, this.registryAccess(), itemsTag);
-            this.items.deserialize(valueInput);
-        }
-        if (tag.contains(MAID_NAME_TAG)) {
-            String nameJson = tag.getStringOr(MAID_NAME_TAG, "");
-            setMaidName(ComponentSerializerHelper.fromJson(nameJson, this.registryAccess()));
-        }
+        ValueInput data = input.child("tombstone_data").orElse(input);
+        this.ownerId = data.read(OWNER_ID_TAG, UUIDUtil.CODEC).orElseGet(() -> new UUID(
+                data.getLongOr(OWNER_ID_TAG + "_most", 0L), data.getLongOr(OWNER_ID_TAG + "_least", 0L)));
+        this.items.deserialize(data.childOrEmpty(TOMBSTONE_ITEMS_TAG));
+        data.getString(MAID_NAME_TAG).ifPresent(name -> setMaidName(ComponentSerializerHelper.fromJson(name, this.registryAccess())));
     }
 
     @Override

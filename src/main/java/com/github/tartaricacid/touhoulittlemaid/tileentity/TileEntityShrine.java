@@ -48,6 +48,13 @@ public class TileEntityShrine extends BlockEntity {
     }
 
     @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null) {
+            Block.popResource(level, pos.above(), this.getStorageItem());
+        }
+    }
+
+    @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         handler.serialize(output.child(STORAGE_ITEM));

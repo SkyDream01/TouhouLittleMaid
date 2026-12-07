@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.block;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemModelSwitcher;
 import com.github.tartaricacid.touhoulittlemaid.network.message.OpenSwitcherGuiPackage;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityModelSwitcher;
@@ -26,11 +27,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.apache.commons.lang3.StringUtils;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.UUID;
 
 public class BlockModelSwitcher extends BaseEntityBlock {
@@ -151,13 +155,17 @@ public class BlockModelSwitcher extends BaseEntityBlock {
             tileEntityModelSwitcher.refresh();
         }
     }
-    public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!state.is(newState.getBlock()) && !isMoving) {
-            BlockEntity te = worldIn.getBlockEntity(pos);
-            if (te instanceof TileEntityModelSwitcher) {
-                popResource(worldIn, pos, ItemModelSwitcher.tileEntityToItemStack(worldIn.registryAccess(), (TileEntityModelSwitcher) te));
+    @Override
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        List<ItemStack> drops = super.getDrops(state, params);
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof TileEntityModelSwitcher switcher) {
+            for (ItemStack drop : drops) {
+                if (drop.getItem() instanceof ItemModelSwitcher) {
+                    drop.set(InitDataComponent.STORAGE_DATA_TAG, switcher.saveWithoutMetadata(params.getLevel().registryAccess()));
+                }
             }
         }
+        return drops;
     }
 
     @Override

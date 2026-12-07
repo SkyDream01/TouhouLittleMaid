@@ -94,18 +94,6 @@ public class BlockShrine extends BaseEntityBlock {
         return super.useItemOn(itemStack, state, worldIn, pos, playerIn, hand, hit);
     }
 
-    public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!state.is(newState.getBlock()) && !isMoving) {
-            BlockEntity blockEntity = worldIn.getBlockEntity(pos);
-            if (blockEntity instanceof TileEntityShrine shrine) {
-                ItemStack storageItem = shrine.extractStorageItem();
-                if (!storageItem.isEmpty()) {
-                    Block.popResource(worldIn, pos.offset(0, 1, 0), storageItem);
-                }
-            }
-        }
-    }
-
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

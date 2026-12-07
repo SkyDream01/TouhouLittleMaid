@@ -15,7 +15,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+
+import javax.annotation.Nullable;
+import java.util.List;
 
 public class MultiBlockAltar implements IMultiBlock {
     private static final Identifier ALTAR_SOUTH = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "altar_south");
@@ -113,5 +117,23 @@ public class MultiBlockAltar implements IMultiBlock {
 
     private StructureTemplate getAltarTemplate(ServerLevel world, Identifier location) {
         return world.getStructureTemplateManager().getOrCreate(location);
+    }
+
+    @Nullable
+    public BlockState findOriginalState(ServerLevel level, Direction direction, List<BlockPos> positions, BlockPos pos) {
+        var occupied = BoundingBox.encapsulatingPositions(positions);
+        var template = getTemplate(level, direction);
+        if (occupied.isEmpty() || template.palettes.isEmpty()) {
+            return null;
+        }
+        var blocks = template.palettes.getFirst().blocks();
+        var bounds = BoundingBox.encapsulatingPositions(blocks.stream().map(StructureTemplate.StructureBlockInfo::pos).toList());
+        if (bounds.isEmpty()) {
+            return null;
+        }
+        BlockPos relativePos = pos.subtract(new BlockPos(occupied.get().minX(), occupied.get().minY(), occupied.get().minZ()))
+                .offset(bounds.get().minX(), bounds.get().minY(), bounds.get().minZ());
+        return blocks.stream().filter(info -> info.pos().equals(relativePos)).map(StructureTemplate.StructureBlockInfo::state)
+                .findFirst().orElse(null);
     }
 }

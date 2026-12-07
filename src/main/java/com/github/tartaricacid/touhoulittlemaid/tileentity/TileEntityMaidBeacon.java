@@ -4,6 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.config.subconfig.MiscConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidBeacon;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -41,6 +42,13 @@ public class TileEntityMaidBeacon extends BlockEntity {
 
     public TileEntityMaidBeacon(BlockPos blockPos, BlockState blockState) {
         super(TYPE, blockPos, blockState);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null) {
+            Block.popResource(level, pos, ItemMaidBeacon.tileEntityToItemStack(level.registryAccess(), this));
+        }
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, TileEntityMaidBeacon beacon) {

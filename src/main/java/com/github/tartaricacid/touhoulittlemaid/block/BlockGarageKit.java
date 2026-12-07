@@ -6,6 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.CustomPackLoader
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
 import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
+import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemGarageKit;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGarageKit;
@@ -129,12 +130,6 @@ public class BlockGarageKit extends Block implements EntityBlock {
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new TileEntityGarageKit(pos, state);
     }
-    public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!state.is(newState.getBlock()) && !isMoving) {
-            popResource(worldIn, pos, getGarageKitFromWorld(worldIn, pos));
-        }
-    }
-
     @Override
     public void setPlacedBy(Level worldIn, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         this.getGarageKit(worldIn, pos).ifPresent(te -> {
@@ -184,9 +179,7 @@ public class BlockGarageKit extends Block implements EntityBlock {
     }
 
     private ItemStack getGarageKitFromWorld(BlockGetter world, BlockPos pos) {
-        ItemStack stack = new ItemStack(InitBlocks.GARAGE_KIT.get());
-        getGarageKit(world, pos).ifPresent(te -> stack.set(InitDataComponent.MAID_INFO, CustomData.of(te.getExtraData())));
-        return stack;
+        return getGarageKit(world, pos).map(TileEntityGarageKit::toItemStack).orElseGet(InitItems.GARAGE_KIT.get()::getDefaultInstance);
     }
 
     private Optional<TileEntityGarageKit> getGarageKit(BlockGetter world, BlockPos pos) {

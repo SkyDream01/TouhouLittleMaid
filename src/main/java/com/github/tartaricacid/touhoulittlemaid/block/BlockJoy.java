@@ -14,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -78,18 +77,6 @@ public abstract class BlockJoy extends BaseEntityBlock {
             joy.setSitId(newSitEntity.getUUID());
             joy.setChanged();
             maid.startRiding(newSitEntity);
-        }
-    }
-
-    public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!state.is(newState.getBlock())) {
-            BlockEntity blockEntity = worldIn.getBlockEntity(pos);
-            if (blockEntity instanceof TileEntityJoy joy && worldIn instanceof ServerLevel serverLevel) {
-                Entity entity = serverLevel.getEntity(joy.getSitId());
-                if (entity instanceof EntitySit) {
-                    entity.discard();
-                }
-            }
         }
     }
 

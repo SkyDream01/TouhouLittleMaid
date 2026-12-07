@@ -136,19 +136,10 @@ public class BlockAltar extends Block implements EntityBlock {
         }).orElse(super.useItemOn(itemStack, state, worldIn, pos, player, handIn, hit));
     }
 
-    public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!worldIn.isClientSide() && !state.is(newState.getBlock()) && !isMoving) {
-            this.getAltar(worldIn, pos).ifPresent(altar -> {
-                ItemStack stack = altar.handler.getStackInSlot(0);
-                if (!stack.isEmpty()) {
-                    Block.popResource(worldIn, pos.offset(0, 1, 0), stack);
-                }
-            });
-        }
-    }
-
+    @Override
     public void onBlockExploded(BlockState state, ServerLevel world, BlockPos pos, Explosion explosion) {
         this.getAltar(world, pos).ifPresent(altar -> this.restoreStorageBlock(world, pos, altar.getBlockPosList()));
+        super.onBlockExploded(state, world, pos, explosion);
     }
 
     @Override

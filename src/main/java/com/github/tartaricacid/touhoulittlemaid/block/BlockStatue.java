@@ -102,10 +102,10 @@ public class BlockStatue extends Block implements EntityBlock {
         }
         return super.playerWillDestroy(worldIn, pos, state, player);
     }
+    @Override
     public void onBlockExploded(BlockState state, ServerLevel world, BlockPos pos, Explosion explosion) {
-        if (!world.isClientSide()) {
-            this.getStatue(world, pos).ifPresent(statue -> this.restoreClayBlock(world, pos, statue));
-        }
+        this.getStatue(world, pos).ifPresent(statue -> this.restoreClayBlock(world, pos, statue));
+        super.onBlockExploded(state, world, pos, explosion);
     }
 
     @Override

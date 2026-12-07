@@ -1002,37 +1002,22 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
         }
     }
 
-    // TODO 26.2: Entity.hurt(DamageSource, float) is now final and returns void, cannot override.
-    // The MaidAttackEvent and shield logic need to be moved to actuallyHurt or NeoForge event hooks.
-    /*
-    public boolean hurtMaid(DamageSource source, float amount) {
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
         if (NeoForge.EVENT_BUS.post(new MaidAttackEvent(this, source, amount)).isCanceled()) {
             return false;
         }
-        if (source.getEntity() instanceof Player player && this.isAlliedTo(player)) {
-            // 主人和同 Team 玩家对自己女仆的伤害数值为 1/5，最大为 2
-            amount = Mth.clamp(amount / 5, 0, 2);
-            super.hurt(source, amount);
-            return true;
+        if (source.getEntity() instanceof Player player && (this.isOwnedBy(player) || this.isAlliedTo(player))) {
+            return super.hurtServer(level, source, Mth.clamp(amount / 5, 0, 2));
         }
-        // 使用盾牌
-        if (source.is(DamageTypeTags.IS_PROJECTILE) && this.canUseShield()) {
-            boolean isUsingShield = this.isUsingItem() && this.getUsedItemHand() == InteractionHand.OFF_HAND;
-            if (!isUsingShield) {
-                this.startUsingItem(InteractionHand.OFF_HAND);
-                // 使用五秒的盾�?
-                AttributeInstance attribute = this.getAttribute(InitAttribute.MAID_PASSIVE_USE_SHIELD_TICK);
-                if (attribute != null) {
-                    this.passiveUseShieldTick = (int) attribute.getValue();
-                } else {
-                    this.passiveUseShieldTick = 100;
-                }
-            }
+        if (source.is(DamageTypeTags.IS_PROJECTILE) && this.canUseShield()
+                && !(this.isUsingItem() && this.getUsedItemHand() == InteractionHand.OFF_HAND)) {
+            this.startUsingItem(InteractionHand.OFF_HAND);
+            AttributeInstance attribute = this.getAttribute(InitAttribute.MAID_PASSIVE_USE_SHIELD_TICK);
+            this.passiveUseShieldTick = attribute == null ? 100 : (int) attribute.getValue();
         }
-        super.hurt(source, amount);
-        return true;
+        return super.hurtServer(level, source, amount);
     }
-    */
 
     /**
      * 重新复写父类方法，添加上自己�?Event
@@ -2781,9 +2766,11 @@ public class EntityMaid extends TamableAnimal implements CrossbowAttackMob, IMai
     }
 
     @Override
-    public boolean isBlocking() {
-        // 调整原版的机制，女仆只要使用了盾牌，立马就能防御投掷�?
-        return this.isUsingItem() && !this.useItem.isEmpty() && this.useItem.getItem() == Items.SHIELD;
+    public @Nullable ItemStack getItemBlockingWith() {
+        if (this.isUsingItem() && this.useItem.is(Items.SHIELD) && this.useItem.has(DataComponents.BLOCKS_ATTACKS)) {
+            return this.useItem;
+        }
+        return super.getItemBlockingWith();
     }
 
     // TODO 26.2: blockUsingShield and canDisableShield are removed in 26.2.

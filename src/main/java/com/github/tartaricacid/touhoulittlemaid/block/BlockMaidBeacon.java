@@ -118,15 +118,6 @@ public class BlockMaidBeacon extends BaseEntityBlock {
         }
         return super.playerWillDestroy(worldIn, pos, state, player);
     }
-    public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!state.is(newState.getBlock()) && !isMoving) {
-            BlockEntity te = worldIn.getBlockEntity(pos);
-            if (te instanceof TileEntityMaidBeacon) {
-                popResource(worldIn, pos, ItemMaidBeacon.tileEntityToItemStack(worldIn.registryAccess(), (TileEntityMaidBeacon) te));
-            }
-        }
-    }
-
     @Override
     public PushReaction getPistonPushReaction(BlockState state) {
         return PushReaction.IMMOVEABLE;
