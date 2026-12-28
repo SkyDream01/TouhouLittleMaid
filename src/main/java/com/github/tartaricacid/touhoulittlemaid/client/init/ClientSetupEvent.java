@@ -18,7 +18,6 @@ import com.github.tartaricacid.touhoulittlemaid.compat.oculus.OculusCompat;
 import com.github.tartaricacid.touhoulittlemaid.compat.patpat.PatPatCompat;
 import com.github.tartaricacid.touhoulittlemaid.compat.stub.PonderCompat;
 import com.github.tartaricacid.touhoulittlemaid.compat.stub.SimpleHatsCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.stub.SodiumCompat;
 import net.minecraft.server.packs.PackType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -46,7 +45,6 @@ public class ClientSetupEvent {
         // 客户端兼�?        SimpleHatsCompat.init();
         ImmersiveMelodiesCompat.init();
         OculusCompat.init();
-        SodiumCompat.init();
         EmbeddiumCompat.init();
         PatPatCompat.init();
         event.enqueueWork(PonderCompat::register);

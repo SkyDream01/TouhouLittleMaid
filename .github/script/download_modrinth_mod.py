@@ -30,7 +30,7 @@ MOD_IDS: list[str] = [
     "slashblade-resharped",  # 拔刀剑
     "immersive-melodies",  # 沉浸式奏乐
     "kotlin-for-forge", "libipn", "inventory-profiles-next",  # IPN 及前置
-    "tacz-1.21.1",  # TaCZ 永恒枪械工坊
+    "timeless-and-classics-zero",  # TaCZ 永恒枪械工坊
     "superb-warfare",  # 卓越前线
     "curios",  # Curios
     "aquaculture",  # 水产养殖
@@ -69,7 +69,7 @@ MINECRAFT_VERSION: str = "1.21.1"
 LOADER: str = "neoforge"
 
 # Modrinth API 请求时携带的 User-Agent
-USER_AGENT: str = "github.com/TartaricAcid/TouhouLittleMaid (baka943@qq.com)"
+USER_AGENT: str = "github.com/SkyDream01/TouhouLittleMaid (https://github.com/SkyDream01/TouhouLittleMaid/issues)"
 
 # Modrinth API 基础地址（一般无需修改）
 API_BASE: str = "https://api.modrinth.com/v2"

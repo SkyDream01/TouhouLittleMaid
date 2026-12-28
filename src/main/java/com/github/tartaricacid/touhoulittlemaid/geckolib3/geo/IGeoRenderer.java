@@ -1,7 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.geckolib3.geo;
 
 import com.github.tartaricacid.touhoulittlemaid.compat.stub.EmbeddiumCompat;
-import com.github.tartaricacid.touhoulittlemaid.compat.stub.SodiumCompat;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.core.util.Color;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.AnimatedGeoBone;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.AnimatedGeoModel;
@@ -82,9 +81,7 @@ public interface IGeoRenderer<T> {
         }
         poseStack.pushPose();
         RenderUtils.prepMatrixForBone(poseStack, bone);
-        if (!SodiumCompat.sodiumRenderCubesOfBone(bone, poseStack, buffer, cubePackedLight, packedOverlay, red, green, blue, alpha)
-                && !EmbeddiumCompat.embeddiumRenderCubesOfBone(bone, poseStack, buffer, cubePackedLight, packedOverlay, red, green, blue, alpha)
-        ) {
+        if (!EmbeddiumCompat.embeddiumRenderCubesOfBone(bone, poseStack, buffer, cubePackedLight, packedOverlay, red, green, blue, alpha)) {
             renderCubesOfBone(bone, poseStack, buffer, cubePackedLight, packedOverlay, red, green, blue, alpha);
         }
         renderChildBones(bone, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);

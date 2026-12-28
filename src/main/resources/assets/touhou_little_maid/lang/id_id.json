@@ -462,7 +462,7 @@
   "chat_bubble.touhou_little_maid.inner.fishing.no_sit": "Saya harus duduk di kursi atau di perahu untuk memancing!",
   "message.touhou_little_maid.missing_patchouli.title": "[TLM]",
   "message.touhou_little_maid.missing_patchouli.click_here": "Klik di sini untuk menginstal mod Pathcouli untuk mendapatkan Manual",
-  "message.touhou_little_maid.missing_patchouli.url": "https://www.curseforge.com/minecraft/mc-mods/patchouli",
+  "message.touhou_little_maid.missing_patchouli.url": "https://www.curseforge.com/minecraft/mc-mods/patchouli-relay-unofficial-port",
   "message.touhou_little_maid.reload.tip": "[TLM] Waktu memuat model: %.2f ms",
   "message.touhou_little_maid.change_model.disabled": "Pergantian model dinon-aktifkan.",
   "message.touhou_little_maid.extinguisher.player_cannot_use": "Anda tidak tahu cara menggunakan barang ini",
@@ -830,5 +830,5 @@
   "patchouli.touhou_little_maid.book.entries.other.shrine.name": "Kuil",
   "patchouli.touhou_little_maid.book.entries.other.broom.name": "Sapu",
   "patchouli.touhou_little_maid.book.entries.overview.make_custom_model.pages.1.link_text": "Buka Tautan",
-  "patchouli.touhou_little_maid.book.entries.overview.download_custom_model.pages.2.link_text": "Tautan Discord"
+  "patchouli.touhou_little_maid.book.entries.overview.download_custom_model.pages.2.text": "Buka layar unduhan dan pilih paket model dari daftar di sebelah kiri. Klik tombol unduh di sebelah kanan. Kamu juga bisa mencari paket lewat kolom pencarian."
 }

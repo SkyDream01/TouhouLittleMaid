@@ -124,7 +124,6 @@ sourceSets.main {
         exclude 'com/github/tartaricacid/touhoulittlemaid/compat/ponder/**'
         exclude 'com/github/tartaricacid/touhoulittlemaid/compat/simplehats/**'
         exclude 'com/github/tartaricacid/touhoulittlemaid/compat/slashblade/**'
-        exclude 'com/github/tartaricacid/touhoulittlemaid/compat/sodium/**'
         exclude 'com/github/tartaricacid/touhoulittlemaid/compat/ysm/**'
         exclude 'com/github/tartaricacid/touhoulittlemaid/datagen/advancement/**'
         exclude 'com/github/tartaricacid/touhoulittlemaid/datagen/builder/**'
